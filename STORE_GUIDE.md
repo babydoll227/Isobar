@@ -1,7 +1,7 @@
 # Isobar 1.1: publishing to Apple, Google Play and Microsoft
 
 Bundle / package id is set to `com.gwynnllc.isobar` everywhere. Contact: gwynnllc@proton.me.
-The only thing left to fill in is isobar-rho.vercel.app, once you host the site in step 0.
+Your app is live at https://isobar-rho.vercel.app (hosted free on Vercel, code at github.com/babydoll227/Isobar).
 
 ## What's new in 1.1
 - Pressure map (highs and lows around you, now to +48 hours), 30-day and 90-day history.
