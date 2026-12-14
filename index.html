@@ -1,0 +1,191 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081317"><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Isobar</title>
+<style>
+:root{--bg:#081317;--p:#10222a;--p2:#1b3641;--tx:#e9f3f4;--mu:#8aa3aa;--up:#7fdc97;--dn:#f3b94d;--ac:#8fd6ec}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--bg);color:var(--tx);font:16px/1.35 ui-rounded,-apple-system,system-ui,sans-serif}
+body{max-width:480px;margin:auto;min-height:100vh;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(100px + env(safe-area-inset-bottom))}
+header{display:flex;gap:8px;align-items:center;justify-content:space-between}
+select,input,textarea,button{font:inherit;color:inherit}
+select,input,textarea{background:var(--p2);border:0;border-radius:12px;padding:10px 12px;width:100%}
+header select{font-size:20px;font-weight:700;background:none;width:auto;padding:0;max-width:75%}
+.card{background:var(--p);border-radius:24px;padding:16px;margin:12px 0}
+.lbl{color:var(--mu);font-size:13px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.big{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.btn{background:var(--ac);color:#06232c;border:0;border-radius:20px;padding:10px 16px;font-weight:600}
+.btn.g{background:var(--p2);color:var(--tx)}
+.ic{background:var(--p2);border:0;border-radius:50%;width:40px;height:40px}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(448px,calc(100% - 32px));display:flex;background:#1c3540ee;backdrop-filter:blur(14px);border-radius:30px;padding:6px}
+nav button{flex:1;background:none;border:0;color:var(--mu);padding:8px 0;border-radius:24px;font-size:11px}
+nav button.on{background:#ffffff1c;color:var(--tx)}nav b{display:block;font-size:18px}
+.tabs{display:flex;gap:6px;margin:8px 0}.tabs button{background:none;border:0;color:var(--mu);padding:6px 12px;border-radius:16px}.tabs .on{background:var(--p2);color:var(--tx)}
+.bars{display:flex;gap:4px}.bc{flex:1;text-align:center;font-size:11px}.bt,.bb{height:50px;display:flex;justify-content:center}.bt{align-items:flex-end}.bc i{width:8px;border-radius:4px}.bc i.u{background:var(--up)}.bc i.d{background:var(--dn)}
+.ev{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--p2)}.dot{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none}
+.pill{border:0;border-radius:14px;padding:6px 12px;background:var(--p2)}.pill.on{background:var(--ac);color:#06232c}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{font-size:13px;color:var(--mu);display:block}
+</style></head><body>
+<header><select id="pl" onchange="S.cur=+this.value;save();load()"></select><button class="ic" onclick="go('s')" aria-label="Settings">⚙</button></header>
+<main id="v"></main>
+<nav id="nav"></nav>
+<script>
+const Cap=window.Capacitor,NAT=!!Cap?.isNativePlatform?.(),PL=Cap?.Plugins||{},BARO=NAT&&PL.Barometer;
+let live=null,baroOK=false,mapH=0,MAP=null;
+const S=Object.assign({places:[],cur:0,unit:'inHg',alt:'ft',thr:2,lead:3,qs:22,qe:7,j:[],notif:false},JSON.parse(localStorage.isobar||'{}'));
+const save=()=>localStorage.isobar=JSON.stringify(S);
+let D,tab='p',rng='24H',msg='Loading…',R=[],T=[],wid,sess=JSON.parse(localStorage.isob_s||'{"on":false,"s":[]}');
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const U={inHg:[.02953,2],hPa:[1,1],mbar:[1,1],mmHg:[.750062,1],kPa:[.1,2]};
+const cv=h=>h*U[S.unit][0],f=h=>cv(h).toFixed(U[S.unit][1]),sg=h=>(h<0?'−':'+')+Math.abs(cv(h)).toFixed(U[S.unit][1]);
+const tm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),dy=t=>new Date(t).toLocaleDateString([],{weekday:'short'});
+const len=m=>S.alt=='ft'?Math.round(m*3.28084)+' ft':Math.round(m)+' m';
+const trend=()=>D.m[D.n]-D.m[D.n-3],kind=d=>d>.7?'rising':d<-.7?'falling':'steady';
+
+async function load(){
+  const p=S.places[S.cur];if(!p)return;
+  try{
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=pressure_msl,surface_pressure&past_days=92&forecast_days=10&timezone=GMT`);
+    const j=await r.json();
+    D={t:j.hourly.time.map(x=>Date.parse(x+':00Z')),m:j.hourly.pressure_msl,s:j.hourly.surface_pressure,el:j.elevation};
+    D.n=D.t.findLastIndex(x=>x<=Date.now());sched();widget();MAP=null;
+  }catch(e){msg='Could not load pressure data. Check your connection and pull to refresh.'}
+  render();
+}
+async function locate(){
+  if(NAT&&PL.Geolocation){try{await PL.Geolocation.requestPermissions();const p=await PL.Geolocation.getCurrentPosition({enableHighAccuracy:false,timeout:15000});return gotPos(p)}catch(e){msg='Location is blocked. Search for a city in Settings.';tab='s';return render()}}
+  navigator.geolocation?.getCurrentPosition(gotPos,()=>{msg='Location is blocked. Search for a city in Settings.';tab='s';render()});
+}
+function gotPos(p){{
+    const o={name:'Current location',lat:p.coords.latitude,lon:p.coords.longitude,gps:1},i=S.places.findIndex(x=>x.gps);
+    i<0?S.places.unshift(o):S.places[i]=o;S.cur=S.places.findIndex(x=>x.gps);save();load();
+}}
+function nextX(){const m=D.m;for(let i=D.n+1;i<m.length-3;i++){const w=m.slice(i-3,i+4),a=Math.max(...w),b=Math.min(...w);if(a-b<.8)continue;if(m[i]==a)return{hi:1,i};if(m[i]==b)return{hi:0,i}}}
+function events(){
+  const m=D.m,o=[];let c=null;
+  for(let i=D.n;i+6<m.length;i++){
+    const d=m[i+6]-m[i];if(Math.abs(d)<S.thr){continue}
+    if(c&&Math.sign(d)==c.g&&i<=c.e)c.e=i+6;else o.push(c={s:i,e:i+6,g:Math.sign(d)});
+  }
+  return o.map(e=>({...e,d:m[e.e]-m[e.s]})).slice(0,12);
+}
+function days(){const o=[];let k='';for(let i=D.n;i<D.m.length;i++){const d=new Date(D.t[i]).toDateString();if(d!=k){o.push({t:D.t[i],a:D.m[i]});k=d}o.at(-1).b=D.m[i]}return o.map(x=>({...x,d:x.b-x.a}))}
+
+const pt=(a,r)=>[120+r*Math.cos(a*Math.PI/180),120+r*Math.sin(a*Math.PI/180)].map(x=>x.toFixed(1));
+const arc=(a,b,r)=>{const[x,y]=pt(a,r),[X,Y]=pt(b,r);return`M${x} ${y}A${r} ${r} 0 ${b-a>180?1:0} 1 ${X} ${Y}`};
+const ang=h=>135+270*Math.min(1,Math.max(0,(h-982)/68));
+function gauge(){
+  const c=D.m[D.n],[x,y]=pt(ang(D.m[D.n-3]),100);
+  return`<svg viewBox="0 0 240 240" style="width:78%;display:block;margin:auto"><path d="${arc(135,405,100)}" fill="none" stroke="var(--p2)" stroke-width="14" stroke-linecap="round"/><path d="${arc(135,Math.max(136,ang(c)),100)}" fill="none" stroke="var(--ac)" stroke-width="14" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="7" fill="var(--dn)" stroke="var(--p)" stroke-width="3"/><text x="120" y="128" text-anchor="middle" fill="#e9f3f4" font-size="44" font-weight="700">${f(c)}</text><text x="120" y="152" text-anchor="middle" fill="#8aa3aa" font-size="15">${S.unit}</text></svg>`;
+}
+function chart(v,k,l1,l2,h=140){
+  const w=340,mn=Math.min(...v),mx=Math.max(...v),pd=(mx-mn||1)*.2,X=i=>i/(v.length-1||1)*w,Y=x=>h-(x-mn+pd)/(mx-mn+2*pd)*h;
+  const P=(s,e)=>v.slice(s,e+1).map((x,i)=>(i?'L':'M')+X(i+s).toFixed(1)+' '+Y(x).toFixed(1)).join('');
+  return`<svg viewBox="0 0 ${w} ${h}" style="width:100%;overflow:visible"><path d="${P(0,v.length-1)}L${w} ${h}L0 ${h}Z" fill="#8fd6ec18"/><path d="${P(0,k)}" fill="none" stroke="var(--ac)" stroke-width="3" stroke-linecap="round"/><path d="${P(k,v.length-1)}" fill="none" stroke="var(--ac)" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/><circle cx="${X(k)}" cy="${Y(v[k])}" r="6" fill="#fff"/></svg><div class="row lbl"><span>${l1}</span><span>${l2}</span></div>`;
+}
+const V={};
+V.p=()=>{
+  const c=D.m[D.n],d=trend(),k=kind(d),x=nextX(),e=events()[0],cl=d<0?'dn':d>0?'up':'';
+  const nx=[0,2,4,6,8,10].map(h=>`<div style="text-align:center"><div class="lbl">${h?tm(D.t[D.n+h]).replace(':00',''):'Now'}</div><b>${f(D.m[D.n+h])}</b></div>`).join('');
+  return`<div class="card"><div class="row"><div><div class="lbl ${cl}">${k[0].toUpperCase()+k.slice(1)}</div><div style="font-size:24px;font-weight:700">${sg(d)} <span class="lbl">3 hr</span></div></div>${x?`<div style="text-align:right"><div class="lbl">Next ${x.hi?'high':'low'}</div><b style="font-size:20px">${tm(D.t[x.i])}</b></div>`:''}</div>${gauge()}<div class="row lbl" style="border-top:1px solid var(--p2);padding-top:10px"><span>${live?'Phone barometer':'At your location'}</span><b style="color:var(--tx)">${f(live?live.p:D.s[D.n])} ${S.unit}</b></div></div>
+  <div class="card"><div class="row"><span class="lbl">${e?(e.d>0?'Rise':'Drop')+' ahead':'No big swings ahead'}</span>${e?`<span class="lbl">${dy(D.t[e.s])} ${tm(D.t[e.s])}–${tm(D.t[e.e])}</span>`:''}</div>${e?`<div class="big ${e.d>0?'up':'dn'}">${sg(e.d)} <span class="lbl">${S.unit}</span></div>`:''}</div>
+  <div class="card"><div class="lbl" style="margin-bottom:8px">Next 12 hours</div><div class="row">${nx}</div></div>
+  <div class="card"><div class="lbl" style="margin-bottom:8px">Past 12 and next 12 hours</div>${chart(D.m.slice(D.n-12,D.n+13),12,'12 hr ago','+12 hr')}</div>
+  <button class="card row" style="width:100%;border:0;color:inherit;text-align:left" onclick="go('m')"><span><b>Pressure map</b><div class="lbl">Highs and lows around you, next 48 hours</div></span><span class="lbl">›</span></button>`;
+};
+V.f=()=>{
+  const end={'24H':D.n+12,'7D':D.n+168,'10D':D.m.length-1,'30D':D.n,'90D':D.n}[rng],a={'24H':D.n-12,'7D':D.n-24,'10D':D.n,'30D':Math.max(0,D.n-720),'90D':Math.max(0,D.n-2160)}[rng],hist=rng=='30D'||rng=='90D',v=D.m.slice(a,end+1),fu=D.m.slice(D.n,end+1),net=D.m[end]-D.m[D.n];
+  const dd=days().slice(0,rng=='10D'?10:7),lab=t=>rng=='24H'?tm(t):hist?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):dy(t),hv=D.m.slice(a,D.n+1);
+  const bars=dd.map((x,i)=>{const h=Math.min(46,Math.abs(x.d)*9+4);return`<div class="bc"><div class="bt">${x.d>0?`<i class="u" style="height:${h}px"></i>`:''}</div><div class="bb">${x.d<0?`<i class="d" style="height:${h}px"></i>`:''}</div><b>${i?dy(x.t):'Today'}</b><div class="lbl" style="font-size:11px">${sg(x.d)}</div></div>`}).join('');
+  if(hist)return`<div class="lbl">Past ${rng=='30D'?'30':'90'} days</div><div class="row"><div class="big">${f(Math.min(...hv))}–${f(Math.max(...hv))} <span class="lbl">${S.unit}</span></div></div>
+  <div class="tabs">${['24H','7D','10D','30D','90D'].map(r=>`<button class="${r==rng?'on':''}" onclick="rng='${r}';render()">${r}</button>`).join('')}</div>
+  <div class="card">${chart(v,v.length-1,lab(D.t[a]),'Now',170)}</div>
+  <div class="g2"><div class="card"><div class="lbl">Lowest</div><b style="font-size:22px">${f(Math.min(...hv))}</b></div><div class="card"><div class="lbl">Highest</div><b style="font-size:22px">${f(Math.max(...hv))}</b></div></div>`;
+  return`<div class="lbl">Next ${rng=='24H'?'12 hours':rng=='7D'?'7 days':'10 days'}</div><div class="row"><div class="big">${sg(net)} <span class="lbl">${S.unit}</span></div><span class="${net<0?'dn':'up'}">${net<0?'Falling':'Rising'}</span></div>
+  <div class="tabs">${['24H','7D','10D','30D','90D'].map(r=>`<button class="${r==rng?'on':''}" onclick="rng='${r}';render()">${r}</button>`).join('')}</div>
+  <div class="card">${chart(v,D.n-a,lab(D.t[a]),lab(D.t[end]),170)}</div>
+  <div class="card"><div class="lbl" style="margin-bottom:8px">Day by day change</div><div class="bars">${bars}</div></div>
+  <div class="g2"><div class="card"><div class="lbl">Lowest ahead</div><b style="font-size:22px">${f(Math.min(...fu))}</b></div><div class="card"><div class="lbl">Highest ahead</div><b style="font-size:22px">${f(Math.max(...fu))}</b></div></div>`;
+};
+V.l=()=>{
+  const ev=events(),n=NAT?(S.notif?'granted':'default'):window.Notification?.permission;
+  return`<div class="lbl">Next 10 days</div><div class="big">${ev.length} <span class="lbl">alerts planned</span></div>
+  <div class="card" style="padding:6px 16px">${ev.map(e=>`<div class="ev"><i class="dot" style="background:var(--${e.d>0?'up':'dn'})"></i><div><b>${e.d>0?'Rise':'Drop'} ahead</b><div class="lbl">${sg(e.d)} ${S.unit} · ${tm(D.t[e.s])}–${tm(D.t[e.e])}</div><div class="lbl">Alert ${dy(D.t[e.s]-S.lead*36e5)} ${tm(D.t[e.s]-S.lead*36e5)}</div></div></div>`).join('')||'<p class="lbl" style="padding:12px 0">No swings above your threshold.</p>'}</div>
+  <div class="card"><div class="lbl" style="margin-bottom:10px">Alert rules</div><div class="g2">
+  <div><label>Swing size (${S.unit})</label><input type="number" step="any" value="${f(S.thr)}" onchange="S.thr=this.value/U[S.unit][0];save();render()"></div>
+  <div><label>Lead time (hours)</label><input type="number" min="0" value="${S.lead}" onchange="S.lead=+this.value;save();sched();render()"></div>
+  <div><label>Quiet from (hour)</label><input type="number" min="0" max="23" value="${S.qs}" onchange="S.qs=+this.value;save();sched()"></div>
+  <div><label>Quiet until (hour)</label><input type="number" min="0" max="23" value="${S.qe}" onchange="S.qe=+this.value;save();sched()"></div></div>
+  <div class="row" style="margin-top:14px"><button class="btn" onclick="enableN()">${n=='granted'&&S.notif?'Notifications on':'Turn on notifications'}</button><button class="btn g" onclick="notify(ev[0]||{s:D.n,e:D.n+6,d:-2})">Send test</button></div>
+  <p class="lbl" style="margin-top:10px">${NAT?'Alerts are scheduled on your phone and arrive even when Isobar is closed. They refresh each time you open the app.':'Alerts fire while this page is open. Install the app to get alerts with it closed.'}</p></div>`;
+};
+V.a=()=>{
+  const al=sess.s.map(x=>x[1]);let up=0,dn=0;
+  for(let i=1;i<al.length;i++){const d=al[i]-al[i-1];if(Math.abs(d)>=1)d>0?up+=d:dn-=d}
+  const net=al.length?al.at(-1)-al[0]:0,mins=sess.t0?Math.round((Date.now()-sess.t0)/6e4):0;
+  return`<div class="row"><span class="lbl">This session</span><div><button class="pill ${S.alt=='m'?'on':''}" onclick="S.alt='m';save();render()">m</button> <button class="pill ${S.alt=='ft'?'on':''}" onclick="S.alt='ft';save();render()">ft</button></div></div>
+  <div class="row"><div class="big">${net>=0?'+':'−'}${len(Math.abs(net))}</div><button class="btn g" onclick="${sess.on?'stopS()':'startS()'}">${sess.on?'Stop':'Start'}</button></div>
+  <p class="lbl">${al.length?`${baroOK?'Barometer':'GPS'} · Climbed ${len(up)} and descended ${len(dn)} over ${mins} min.`:`Tap Start, then walk or hike. ${BARO?'Your phone\'s barometer':'GPS altitude'} records every climb and descent.`}</p>
+  ${al.length>1?`<div class="card">${chart(al,al.length-1,'Start','Now',120)}<div class="row lbl" style="margin-top:8px"><span>Lowest ${len(Math.min(...al))}</span><span>Highest ${len(Math.max(...al))}</span></div></div>`:''}
+  <div class="card"><div class="row"><span class="lbl">Calibrated altitude</span><button class="btn" onclick="locate()">Recalibrate</button></div><div class="big">${len(D.el)}</div><div class="lbl">Pressure here ${f(D.s[D.n])} ${S.unit}</div></div>`;
+};
+V.j=()=>{
+  const g={falling:[],steady:[],rising:[]};S.j.forEach(j=>g[j.k].push(j.f));
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,best=Object.keys(g).sort((a,b)=>avg(g[b])-avg(g[a]))[0],F=['Not great','Good','Great'];
+  return`<div class="row"><div><div class="lbl">Your pattern</div><b style="font-size:22px">${S.j.length>=3?`You feel best when pressure is ${best}.`:'Log a few notes to see your pattern.'}</b></div></div>
+  <div class="card">${Object.entries(g).map(([k,a])=>`<div class="row" style="margin:6px 0"><span style="width:70px">${k}</span><div style="flex:1;height:8px;background:var(--p2);border-radius:4px"><div style="width:${avg(a)/2*100}%;height:8px;border-radius:4px;background:var(--${k=='rising'?'up':k=='falling'?'dn':'mu'})"></div></div><span class="lbl" style="width:90px;text-align:right">${a.length} notes</span></div>`).join('')}<div class="lbl">Based only on your own notes.</div></div>
+  <div class="card"><div class="g2"><select id="jf"><option value="2">Great</option><option value="1" selected>Good</option><option value="0">Not great</option></select><input id="jg" placeholder="Tag, like Hike"></div><textarea id="jn" rows="2" placeholder="What are you noticing?" style="margin:10px 0"></textarea><button class="btn" onclick="addJ()">Save note</button></div>
+  <div class="row"><span class="lbl">Notes</span><button class="pill" onclick="csv()">Export CSV</button></div>
+  ${S.j.map((j,i)=>`<div class="ev"><div style="flex:1"><b>${esc(j.g||'Note')}</b> <span class="lbl">${F[j.f]} · ${f(j.p)} ${S.unit} · ${j.k}</span><div>${esc(j.n)}</div><div class="lbl">${new Date(j.t).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}</div></div><button class="pill" onclick="S.j.splice(${i},1);save();render()">Delete</button></div>`).join('')}`;
+};
+V.s=()=>`<div class="card"><label>Pressure unit</label><select onchange="S.unit=this.value;save();render()">${Object.keys(U).map(u=>`<option ${u==S.unit?'selected':''}>${u}</option>`).join('')}</select></div>
+  <div class="card"><div class="lbl" style="margin-bottom:8px">Places</div>${S.places.map((p,i)=>`<div class="row" style="margin:6px 0"><span>${esc(p.name)}</span><button class="pill" onclick="S.places.splice(${i},1);S.cur=0;save();S.places.length?load():(D=0,render())">Remove</button></div>`).join('')||'<p class="lbl">No places yet.</p>'}
+  <div class="row" style="margin-top:12px"><input id="q" placeholder="Search a city" onkeydown="if(event.key=='Enter')find()"><button class="btn" onclick="find()">Search</button></div>
+  ${R.map((r,i)=>`<div class="row" style="margin-top:8px"><span>${esc(r.name)}, ${esc(r.admin1||r.country_code||'')}</span><button class="pill" onclick="addP(${i})">Add</button></div>`).join('')}
+  <button class="btn g" style="margin-top:12px" onclick="locate()">Use my location</button></div>
+  <p class="lbl">${esc(msg=='Loading…'?'':msg)}</p><p class="lbl">Forecast and history data: Open-Meteo. Readings are general information, not for navigation or safety decisions.</p><p class="lbl"><a href="privacy.html" style="color:var(--ac)">Privacy policy</a></p>`;
+
+async function find(){const q=$('#q').value.trim();if(!q)return;const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&name='+encodeURIComponent(q))).json();R=j.results||[];if(!R.length)msg='No match. Try a nearby city.';render()}
+function addP(i){const r=R[i];S.places.push({name:r.name+(r.admin1?', '+r.admin1:''),lat:r.latitude,lon:r.longitude});S.cur=S.places.length-1;R=[];save();tab='p';load()}
+function addJ(){S.j.unshift({t:Date.now(),p:D.m[D.n],k:kind(trend()),f:+$('#jf').value,g:$('#jg').value,n:$('#jn').value});save();render()}
+function csv(){const c='time,pressure_hPa,trend,feeling(0-2),tag,note\n'+S.j.map(j=>[new Date(j.t).toISOString(),j.p.toFixed(1),j.k,j.f,'"'+j.g.replace(/"/g,'""')+'"','"'+j.n.replace(/"/g,'""')+'"'].join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='pressure-journal.csv';a.click()}
+async function startS(){sess={on:true,t0:Date.now(),s:[]};if(BARO){try{const a=await BARO.isAvailable();if(a.available){baroOK=true;const base=D?D.el:0;await BARO.startAltitude();BARO.addListener('altitude',r=>{sess.s.push([Date.now(),base+r.relativeAltitude]);live={p:r.pressure};localStorage.isob_s=JSON.stringify(sess);if(tab=='a'||tab=='p')render()});return render()}}catch(e){}}track();render()}
+function stopS(){sess.on=false;if(baroOK){BARO.stopAltitude();BARO.removeAllListeners()}else navigator.geolocation.clearWatch(wid);localStorage.isob_s=JSON.stringify(sess);render()}
+function track(){wid=navigator.geolocation?.watchPosition(p=>{const c=p.coords;if(c.altitude!=null&&(c.altitudeAccuracy==null||c.altitudeAccuracy<20)){sess.s.push([Date.now(),c.altitude]);localStorage.isob_s=JSON.stringify(sess);if(tab=='a')render()}},()=>{},{enableHighAccuracy:true})}
+async function enableN(){if(NAT&&PL.LocalNotifications){const r=await PL.LocalNotifications.requestPermissions();S.notif=r.display=='granted';save();sched();return render()}if(!('Notification'in window))return alert('Notifications are not supported here.');if(await Notification.requestPermission()=='granted'){S.notif=true;save();sched()}render()}
+function quiet(at){const h=new Date(at).getHours();return S.qs>S.qe?(h>=S.qs||h<S.qe):(h>=S.qs&&h<S.qe)}
+async function sched(){if(NAT&&PL.LocalNotifications){if(!S.notif||!D)return;const LN=PL.LocalNotifications,pend=await LN.getPending();if(pend.notifications.length)await LN.cancel({notifications:pend.notifications.map(n=>({id:n.id}))});
+  const list=events().map((e,i)=>({e,at:D.t[e.s]-S.lead*36e5,id:100+i})).filter(x=>x.at>Date.now()&&!quiet(x.at)).map(x=>({id:x.id,title:x.e.d<0?'Pressure drop ahead':'Pressure rise ahead',body:`${sg(x.e.d)} ${S.unit} · ${tm(D.t[x.e.s])}–${tm(D.t[x.e.e])} · ${S.places[S.cur].name}`,schedule:{at:new Date(x.at),allowWhileIdle:true}}));
+  if(list.length)await LN.schedule({notifications:list});return}
+  T.forEach(clearTimeout);T=[];if(!S.notif||!window.Notification||Notification.permission!='granted')return;
+  events().forEach(e=>{const at=D.t[e.s]-S.lead*36e5,w=at-Date.now(),h=new Date(at).getHours(),q=S.qs>S.qe?(h>=S.qs||h<S.qe):(h>=S.qs&&h<S.qe);if(w>0&&w<2**31-1&&!q)T.push(setTimeout(()=>notify(e),w))})}
+async function notify(e){if(NAT&&PL.LocalNotifications)return PL.LocalNotifications.schedule({notifications:[{id:99,title:e.d<0?'Pressure drop ahead':'Pressure rise ahead',body:`${sg(e.d)} ${S.unit} · ${S.places[S.cur]?.name||''}`,schedule:{at:new Date(Date.now()+1500)}}]});const t=e.d<0?'Pressure drop ahead':'Pressure rise ahead',o={body:`${sg(e.d)} ${S.unit} · ${tm(D.t[e.s])}–${tm(D.t[e.e])} · ${S.places[S.cur].name}`,icon:'icon.svg'},r=await navigator.serviceWorker?.getRegistration();r?r.showNotification(t,o):new Notification(t,o)}
+function widget(){if(!BARO||!D)return;const d=trend();BARO.saveWidget({pressure:f(D.m[D.n]),unit:S.unit,change:sg(d),trend:kind(d),place:S.places[S.cur]?.name||'',updated:Date.now()}).catch(()=>{})}
+async function sensor(){if(!BARO)return;try{const a=await BARO.isAvailable();if(!a.available)return;const r=await BARO.getPressure();live={p:r.pressure};render()}catch(e){}}
+async function loadMap(){const p=S.places[S.cur];if(!p)return;const la=[],lo=[];for(let i=0;i<7;i++)for(let j=0;j<7;j++){la.push((p.lat+4-i*4/3).toFixed(2));lo.push((p.lon-5+j*5/3).toFixed(2))}
+  try{const r=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=pressure_msl&forecast_hours=49&timezone=GMT`)).json();const a=Array.isArray(r)?r:[r];
+  const k=a[0].hourly.time.findIndex(x=>Date.parse(x+':00Z')>=Date.now()-36e5);MAP={k:Math.max(0,k),t:a[0].hourly.time.map(x=>Date.parse(x+':00Z')),v:a.map(x=>x.hourly.pressure_msl)}}catch(e){MAP={err:1}}if(tab=='m')render()}
+const col=t=>{const s=[[0,[127,214,236]],[.5,[127,220,151]],[1,[243,185,77]]];let i=t<.5?0:1,u=(t-s[i][0])/.5;return'rgb('+s[i][1].map((c,k)=>Math.round(c+(s[i+1][1][k]-c)*u)).join(',')+')'};
+V.m=()=>{if(!MAP){loadMap();return'<p class="lbl">Loading map…</p>'}if(MAP.err)return'<p class="lbl">Could not load the map.</p>';
+  const h=Math.min(MAP.k+mapH,MAP.v[0].length-1),vals=MAP.v.map(x=>x[h]),mn=Math.min(...vals),mx=Math.max(...vals),hi=vals.indexOf(mx),lo=vals.indexOf(mn),c=48;
+  const cells=vals.map((v,n)=>`<rect x="${n%7*c}" y="${Math.floor(n/7)*c}" width="${c}" height="${c}" fill="${col((v-mn)/(mx-mn||1))}" opacity=".7"/>`).join('');
+  const lab=vals.map((v,n)=>n%2||n==hi||n==lo||n==24?'':`<text x="${n%7*c+c/2}" y="${Math.floor(n/7)*c+c/2+4}" text-anchor="middle" font-size="10" fill="#06232c">${f(v)}</text>`).join('');
+  const HL=(n,l,cl)=>`<text x="${n%7*c+c/2}" y="${Math.floor(n/7)*c+c/2+9}" text-anchor="middle" font-size="26" font-weight="800" fill="${cl}" stroke="#081317" stroke-width="1">${l}</text>`;
+  return`<div class="row"><button class="ic" onclick="go('p')">‹</button><b>Pressure map</b><span style="width:40px"></span></div>
+  <div class="card" style="padding:8px"><svg viewBox="0 0 336 336" style="width:100%;border-radius:16px;display:block;background:#10222a"><defs><filter id="bl" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter><clipPath id="cp"><rect width="336" height="336" rx="16"/></clipPath></defs><g clip-path="url(#cp)"><g filter="url(#bl)">${cells}</g></g>${lab}${HL(hi,'H','#0c5a2a')}${HL(lo,'L','#7a4a00')}<circle cx="168" cy="168" r="9" fill="var(--ac)" stroke="#fff" stroke-width="3"/></svg><div class="lbl" style="text-align:center;margin-top:6px">About 900 km across, centered on ${esc(S.places[S.cur].name)}</div></div>
+  <div class="card"><div class="row"><div><div class="lbl">${mapH?'+'+mapH+'h':'Now'}</div><b>${dy(MAP.t[h])} ${tm(MAP.t[h])}</b></div><div style="text-align:right"><div class="lbl">Range</div><b>${f(mn)}–${f(mx)}</b></div></div>
+  <input type="range" min="0" max="48" step="6" value="${mapH}" oninput="mapH=+this.value;render()" style="padding:0;margin-top:12px;accent-color:var(--ac)"><div class="row lbl"><span>Now</span><span>+12h</span><span>+24h</span><span>+36h</span><span>+48h</span></div></div>`};
+function go(t){tab=t;render()}
+function render(){
+  $('#pl').innerHTML=S.places.map((p,i)=>`<option value="${i}" ${i==S.cur?'selected':''}>${esc(p.name)}</option>`).join('')||'<option>Isobar</option>';
+  $('#nav').innerHTML=[['p','◔','Pressure'],['f','∿','Forecast'],['l','◉','Alerts'],['a','▲','Altitude'],['j','✎','Journal']].map(([k,i,n])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')"><b>${i}</b>${n}</button>`).join('');
+  $('#v').innerHTML=tab=='s'?V.s():D?V[tab]():`<p class="lbl" style="margin-top:24px">${esc(msg)}</p>`;
+}
+render();
+if(sess.on)track();
+S.places.length?load():locate();sensor();
+setInterval(()=>S.places.length&&load(),9e5);
+document.addEventListener('visibilitychange',()=>!document.hidden&&S.places.length&&load());
+navigator.serviceWorker?.register('sw.js');
+</script></body></html>
