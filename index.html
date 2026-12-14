@@ -1,31 +1,55 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#081317"><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Isobar</title>
 <style>
-:root{--bg:#081317;--p:#10222a;--p2:#1b3641;--tx:#e9f3f4;--mu:#8aa3aa;--up:#7fdc97;--dn:#f3b94d;--ac:#8fd6ec}
-*{box-sizing:border-box;margin:0}
-html,body{background:var(--bg);color:var(--tx);font:16px/1.35 ui-rounded,-apple-system,system-ui,sans-serif}
-body{max-width:480px;margin:auto;min-height:100vh;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(100px + env(safe-area-inset-bottom))}
-header{display:flex;gap:8px;align-items:center;justify-content:space-between}
+/* Isobar design: Apple HIG system materials + Isobar's "pressure glass" signature (hero tint follows the trend). */
+:root{color-scheme:light dark;
+--bg:#F2F2F7;--p:#FFFFFF;--p2:#E9E9EE;--tx:#000;--mu:rgba(60,60,67,.6);--sep:rgba(60,60,67,.18);
+--up:#248A3D;--dn:#C93400;--ac:#007AA3;--onac:#fff;--sw:#34C759;--bar:rgba(249,249,251,.78);--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);
+--glassA:#5AC8FA;--glassB:#0A84FF;--glassTx:#fff;--map:#E5ECF0}
+:root[data-theme=dark]{--bg:#000;--p:#1C1C1E;--p2:#2C2C2E;--tx:#fff;--mu:rgba(235,235,245,.6);--sep:rgba(84,84,88,.6);
+--up:#30D158;--dn:#FF9F0A;--ac:#64D2FF;--onac:#00222E;--sw:#30D158;--bar:rgba(22,22,24,.78);--shadow:none;
+--glassA:#0B3A5B;--glassB:#04121F;--glassTx:#fff;--map:#0E1A20}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--p:#1C1C1E;--p2:#2C2C2E;--tx:#fff;--mu:rgba(235,235,245,.6);--sep:rgba(84,84,88,.6);
+--up:#30D158;--dn:#FF9F0A;--ac:#64D2FF;--onac:#00222E;--sw:#30D158;--bar:rgba(22,22,24,.78);--shadow:none;--glassA:#0B3A5B;--glassB:#04121F;--glassTx:#fff;--map:#0E1A20}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--tx);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+body{max-width:520px;margin:auto;min-height:100vh;padding:calc(env(safe-area-inset-top) + 8px) 16px calc(110px + env(safe-area-inset-bottom))}
+.big,header select,.num{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0 2px}
 select,input,textarea,button{font:inherit;color:inherit}
-select,input,textarea{background:var(--p2);border:0;border-radius:12px;padding:10px 12px;width:100%}
-header select{font-size:20px;font-weight:700;background:none;width:auto;padding:0;max-width:75%}
-.card{background:var(--p);border-radius:24px;padding:16px;margin:12px 0}
-.lbl{color:var(--mu);font-size:13px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.big{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
+select,input,textarea{background:var(--p2);border:0;border-radius:10px;padding:11px 12px;width:100%;appearance:none;-webkit-appearance:none}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:0}
+header select{font-size:30px;font-weight:700;letter-spacing:-.02em;background:none;width:auto;padding:0;max-width:calc(100% - 48px);color:var(--tx);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.card{background:var(--p);border-radius:20px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+.card>.card{box-shadow:none}
+.hero{background:linear-gradient(160deg,var(--glassA),var(--glassB));color:var(--glassTx);position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;inset:0;background:radial-gradient(120% 70% at 20% 0%,rgba(255,255,255,.28),transparent 60%);pointer-events:none}
+.hero.fall{--glassA:#FFB340;--glassB:#C2410C}.hero.steady{--glassA:#7DD3C0;--glassB:#0E7490}
+:root[data-theme=dark] .hero.fall{--glassA:#5A2E05;--glassB:#160A02}:root[data-theme=dark] .hero.steady{--glassA:#0C3B3A;--glassB:#03100F}
+.hero{--p2:rgba(255,255,255,.22);--ac:#fff;--tx:#fff;--dn:#FFD60A;--p:rgba(0,0,0,.15)}.hero .lbl,.hero .up,.hero .dn{color:rgba(255,255,255,.82)}
+.lbl{color:var(--mu);font-size:13px;letter-spacing:-.005em}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.big{font-size:44px;font-weight:600;letter-spacing:-.035em;line-height:1.02}
 .up{color:var(--up)}.dn{color:var(--dn)}
-.btn{background:var(--ac);color:#06232c;border:0;border-radius:20px;padding:10px 16px;font-weight:600}
-.btn.g{background:var(--p2);color:var(--tx)}
-.ic{background:var(--p2);border:0;border-radius:50%;width:40px;height:40px}
-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(448px,calc(100% - 32px));display:flex;background:#1c3540ee;backdrop-filter:blur(14px);border-radius:30px;padding:6px}
-nav button{flex:1;background:none;border:0;color:var(--mu);padding:8px 0;border-radius:24px;font-size:11px}
-nav button.on{background:#ffffff1c;color:var(--tx)}nav b{display:block;font-size:18px}
-.tabs{display:flex;gap:6px;margin:8px 0}.tabs button{background:none;border:0;color:var(--mu);padding:6px 12px;border-radius:16px}.tabs .on{background:var(--p2);color:var(--tx)}
+.btn{background:var(--ac);color:var(--onac);border:0;border-radius:12px;padding:11px 18px;font-weight:600;transition:transform .12s,opacity .12s}
+.btn:active,.pill:active,.ic:active{transform:scale(.97);opacity:.85}
+.btn.g{background:var(--p2);color:var(--ac)}
+.ic{background:var(--p2);border:0;border-radius:50%;width:36px;height:36px;color:var(--ac);font-size:18px}
+nav{position:fixed;left:0;right:0;bottom:0;margin:auto;max-width:520px;display:flex;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:0;color:var(--mu);padding:4px 0;font-size:10px;font-weight:500;letter-spacing:.01em}
+nav button.on{color:var(--ac)}nav b{display:block;font-size:22px;line-height:1.2;font-weight:400}
+.tabs{display:flex;gap:2px;margin:8px 0;background:var(--p2);border-radius:9px;padding:2px}.tabs button{flex:1;background:none;border:0;color:var(--tx);padding:6px 10px;border-radius:7px;font-size:13px;font-weight:500}.tabs .on{background:var(--p);box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+:root[data-theme=dark] .tabs .on{background:#636366}
 .bars{display:flex;gap:4px}.bc{flex:1;text-align:center;font-size:11px}.bt,.bb{height:50px;display:flex;justify-content:center}.bt{align-items:flex-end}.bc i{width:8px;border-radius:4px}.bc i.u{background:var(--up)}.bc i.d{background:var(--dn)}
-.ev{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--p2)}.dot{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none}
-.pill{border:0;border-radius:14px;padding:6px 12px;background:var(--p2)}.pill.on{background:var(--ac);color:#06232c}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{font-size:13px;color:var(--mu);display:block}
+.ev{display:flex;gap:12px;padding:12px 0;border-top:.5px solid var(--sep)}.ev:first-child{border-top:0}.dot{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none}
+.pill{border:0;border-radius:999px;padding:6px 14px;background:var(--p2);font-size:15px;color:var(--tx)}.pill.on{background:var(--ac);color:var(--onac)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{font-size:13px;color:var(--mu);display:block;margin-bottom:6px}
+.sw{position:relative;display:inline-block;width:51px;height:31px;flex:none;margin:0}.sw input{opacity:0;width:0;height:0}.sw span{position:absolute;inset:0;background:rgba(120,120,128,.32);border-radius:31px;transition:background .25s}.sw span:before{content:"";position:absolute;width:27px;height:27px;left:2px;top:2px;background:#fff;border-radius:50%;box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06);transition:transform .25s cubic-bezier(.3,.7,.4,1)}.sw input:checked+span{background:var(--sw)}.sw input:checked+span:before{transform:translateX(20px)}
+.seg{display:flex;background:var(--p2);border-radius:9px;padding:2px}.seg button{flex:1;border:0;background:none;padding:7px 0;border-radius:7px;font-size:13px;font-weight:500;color:var(--tx)}.seg button.on{background:var(--p);box-shadow:0 3px 8px rgba(0,0,0,.12)}
+:root[data-theme=dark] .seg button.on{background:#636366}
+a{color:var(--ac)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><select id="pl" onchange="S.cur=+this.value;save();load()"></select><button class="ic" onclick="go('s')" aria-label="Settings">⚙</button></header>
 <main id="v"></main>
@@ -33,8 +57,12 @@ nav button.on{background:#ffffff1c;color:var(--tx)}nav b{display:block;font-size
 <script>
 const Cap=window.Capacitor,NAT=!!Cap?.isNativePlatform?.(),PL=Cap?.Plugins||{},BARO=NAT&&PL.Barometer;
 let live=null,baroOK=false,mapH=0,MAP=null;
-const S=Object.assign({places:[],cur:0,unit:'inHg',alt:'ft',thr:2,lead:3,qs:22,qe:7,j:[],notif:false},JSON.parse(localStorage.isobar||'{}'));
-const save=()=>localStorage.isobar=JSON.stringify(S);
+const S=Object.assign({places:[],cur:0,unit:'inHg',alt:'ft',thr:2,lead:3,qs:22,qe:7,j:[],notif:false,gps:true,theme:'system'},JSON.parse(localStorage.isobar||'{}'));
+function theme(){const r=document.documentElement;S.theme==='system'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',S.theme);const dk=S.theme==='dark'||(S.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);try{if(NAT&&PL.StatusBar)PL.StatusBar.setStyle({style:dk?'DARK':'LIGHT'})}catch(e){}}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',theme);
+const save=()=>{localStorage.isobar=JSON.stringify(S);bgCfg()};
+function bgCfg(){try{const p=S.places[S.cur];if(!p||!window.caches)return;caches.open('isobar-data').then(c=>c.match('/__isobar_cfg').then(r=>r?r.json():{}).then(o=>c.put('/__isobar_cfg',new Response(JSON.stringify({last:o.last||0,notif:S.notif,lat:p.lat,lon:p.lon,name:p.name,lead:S.lead,thrHpa:S.thr,qs:S.qs,qe:S.qe})))))}catch(e){}}
+async function bgReg(){try{const r=await navigator.serviceWorker?.ready;if(!r)return;if('periodicSync'in r){const st=await navigator.permissions.query({name:'periodic-background-sync'}).catch(()=>({state:'denied'}));if(st.state==='granted')await r.periodicSync.register('isobar-check',{minInterval:36e5})}}catch(e){}}
 let D,tab='p',rng='24H',msg='Loading…',R=[],T=[],wid,sess=JSON.parse(localStorage.isob_s||'{"on":false,"s":[]}');
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const U={inHg:[.02953,2],hPa:[1,1],mbar:[1,1],mmHg:[.750062,1],kPa:[.1,2]};
@@ -53,12 +81,26 @@ async function load(){
   }catch(e){msg='Could not load pressure data. Check your connection and pull to refresh.'}
   render();
 }
-async function locate(){
-  if(NAT&&PL.Geolocation){try{await PL.Geolocation.requestPermissions();const p=await PL.Geolocation.getCurrentPosition({enableHighAccuracy:false,timeout:15000});return gotPos(p)}catch(e){msg='Location is blocked. Search for a city in Settings.';tab='s';return render()}}
-  navigator.geolocation?.getCurrentPosition(gotPos,()=>{msg='Location is blocked. Search for a city in Settings.';tab='s';render()});
+// Location: the OS asks once; after that Isobar never prompts again. Settings has an on/off switch.
+async function permState(){try{if(NAT&&PL.Geolocation)return (await PL.Geolocation.checkPermissions()).location;if(navigator.permissions)return (await navigator.permissions.query({name:'geolocation'})).state}catch(e){}return 'unknown'}
+function noLoc(t){msg=t;if(!S.places.length){tab='s'}render()}
+async function locate(force){
+  if(!S.gps&&!force)return S.places.length?load():noLoc('Location is off. Turn it on in Settings or search for a city.');
+  if(force&&!S.gps){S.gps=true;save()}
+  const st=await permState();
+  if(st==='denied')return noLoc(NAT?'Location is off for Isobar. Allow it in your phone\'s Settings → Isobar → Location.':'Location is blocked for this site. Allow it in your browser settings, or search for a city.');
+  if(NAT&&PL.Geolocation){try{if(st!=='granted'){const r=await PL.Geolocation.requestPermissions({permissions:['location','coarseLocation']});if(r.location==='denied'&&r.coarseLocation!=='granted')return noLoc('Location is off for Isobar. Allow it in your phone\'s Settings → Isobar → Location.')}
+      let p;try{p=await PL.Geolocation.getCurrentPosition({enableHighAccuracy:true,timeout:20000,maximumAge:600000})}catch(e){p=await PL.Geolocation.getCurrentPosition({enableHighAccuracy:false,timeout:30000,maximumAge:3600000})}
+      return gotPos(p)}catch(e){return noLoc('Could not get your location right now. Showing your last place.')}}
+  if(!navigator.geolocation)return noLoc('This device can\'t share location. Search for a city in Settings.');
+  navigator.geolocation.getCurrentPosition(gotPos,e=>{
+    if(e.code===1)return noLoc('Location is blocked for this site. Allow it in your browser settings, or search for a city.');
+    navigator.geolocation.getCurrentPosition(gotPos,()=>noLoc('Could not get your location right now. Showing your last place.'),{enableHighAccuracy:false,timeout:30000,maximumAge:3600000})
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:600000});
 }
+function km(a,b){const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((a.lat+b.lat)*r/2),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371}
 function gotPos(p){{
-    const o={name:'Current location',lat:p.coords.latitude,lon:p.coords.longitude,gps:1},i=S.places.findIndex(x=>x.gps);
+    const o={name:'My Location',lat:p.coords.latitude,lon:p.coords.longitude,gps:1},i=S.places.findIndex(x=>x.gps);if(i>=0&&km(S.places[i],o)<3&&D&&S.cur===i){msg='';return}msg='';
     i<0?S.places.unshift(o):S.places[i]=o;S.cur=S.places.findIndex(x=>x.gps);save();load();
 }}
 function nextX(){const m=D.m;for(let i=D.n+1;i<m.length-3;i++){const w=m.slice(i-3,i+4),a=Math.max(...w),b=Math.min(...w);if(a-b<.8)continue;if(m[i]==a)return{hi:1,i};if(m[i]==b)return{hi:0,i}}}
@@ -77,7 +119,7 @@ const arc=(a,b,r)=>{const[x,y]=pt(a,r),[X,Y]=pt(b,r);return`M${x} ${y}A${r} ${r}
 const ang=h=>135+270*Math.min(1,Math.max(0,(h-982)/68));
 function gauge(){
   const c=D.m[D.n],[x,y]=pt(ang(D.m[D.n-3]),100);
-  return`<svg viewBox="0 0 240 240" style="width:78%;display:block;margin:auto"><path d="${arc(135,405,100)}" fill="none" stroke="var(--p2)" stroke-width="14" stroke-linecap="round"/><path d="${arc(135,Math.max(136,ang(c)),100)}" fill="none" stroke="var(--ac)" stroke-width="14" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="7" fill="var(--dn)" stroke="var(--p)" stroke-width="3"/><text x="120" y="128" text-anchor="middle" fill="#e9f3f4" font-size="44" font-weight="700">${f(c)}</text><text x="120" y="152" text-anchor="middle" fill="#8aa3aa" font-size="15">${S.unit}</text></svg>`;
+  return`<svg viewBox="0 0 240 240" style="width:78%;display:block;margin:auto"><path d="${arc(135,405,100)}" fill="none" stroke="var(--p2)" stroke-width="14" stroke-linecap="round"/><path d="${arc(135,Math.max(136,ang(c)),100)}" fill="none" stroke="var(--ac)" stroke-width="14" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="7" fill="var(--dn)" stroke="var(--p)" stroke-width="3"/><text x="120" y="128" text-anchor="middle" fill="currentColor" font-size="44" font-weight="600" font-family="ui-rounded,-apple-system,system-ui">${f(c)}</text><text x="120" y="152" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">${S.unit}</text></svg>`;
 }
 function chart(v,k,l1,l2,h=140){
   const w=340,mn=Math.min(...v),mx=Math.max(...v),pd=(mx-mn||1)*.2,X=i=>i/(v.length-1||1)*w,Y=x=>h-(x-mn+pd)/(mx-mn+2*pd)*h;
@@ -87,8 +129,8 @@ function chart(v,k,l1,l2,h=140){
 const V={};
 V.p=()=>{
   const c=D.m[D.n],d=trend(),k=kind(d),x=nextX(),e=events()[0],cl=d<0?'dn':d>0?'up':'';
-  const nx=[0,2,4,6,8,10].map(h=>`<div style="text-align:center"><div class="lbl">${h?tm(D.t[D.n+h]).replace(':00',''):'Now'}</div><b>${f(D.m[D.n+h])}</b></div>`).join('');
-  return`<div class="card"><div class="row"><div><div class="lbl ${cl}">${k[0].toUpperCase()+k.slice(1)}</div><div style="font-size:24px;font-weight:700">${sg(d)} <span class="lbl">3 hr</span></div></div>${x?`<div style="text-align:right"><div class="lbl">Next ${x.hi?'high':'low'}</div><b style="font-size:20px">${tm(D.t[x.i])}</b></div>`:''}</div>${gauge()}<div class="row lbl" style="border-top:1px solid var(--p2);padding-top:10px"><span>${live?'Phone barometer':'At your location'}</span><b style="color:var(--tx)">${f(live?live.p:D.s[D.n])} ${S.unit}</b></div></div>
+  const nx=[0,2,4,6,8,10].map(h=>`<div style="text-align:center;font-size:15px;min-width:0;flex:1"><div class="lbl">${h?tm(D.t[D.n+h]).replace(':00',''):'Now'}</div><b>${f(D.m[D.n+h])}</b></div>`).join('');
+  return`<div class="card hero ${d<-.5?'fall':Math.abs(d)<.5?'steady':''}"><div class="row"><div><div class="lbl ${cl}">${k[0].toUpperCase()+k.slice(1)}</div><div style="font-size:24px;font-weight:700">${sg(d)} <span class="lbl">3 hr</span></div></div>${x?`<div style="text-align:right"><div class="lbl">Next ${x.hi?'high':'low'}</div><b style="font-size:20px">${tm(D.t[x.i])}</b></div>`:''}</div>${gauge()}<div class="row lbl" style="border-top:.5px solid rgba(255,255,255,.3);padding-top:10px"><span>${live?'Phone barometer':'At your location'}</span><b style="color:var(--tx)">${f(live?live.p:D.s[D.n])} ${S.unit}</b></div></div>
   <div class="card"><div class="row"><span class="lbl">${e?(e.d>0?'Rise':'Drop')+' ahead':'No big swings ahead'}</span>${e?`<span class="lbl">${dy(D.t[e.s])} ${tm(D.t[e.s])}–${tm(D.t[e.e])}</span>`:''}</div>${e?`<div class="big ${e.d>0?'up':'dn'}">${sg(e.d)} <span class="lbl">${S.unit}</span></div>`:''}</div>
   <div class="card"><div class="lbl" style="margin-bottom:8px">Next 12 hours</div><div class="row">${nx}</div></div>
   <div class="card"><div class="lbl" style="margin-bottom:8px">Past 12 and next 12 hours</div>${chart(D.m.slice(D.n-12,D.n+13),12,'12 hr ago','+12 hr')}</div>
@@ -128,7 +170,7 @@ V.a=()=>{
   <div class="row"><div class="big">${net>=0?'+':'−'}${len(Math.abs(net))}</div><button class="btn g" onclick="${sess.on?'stopS()':'startS()'}">${sess.on?'Stop':'Start'}</button></div>
   <p class="lbl">${al.length?`${baroOK?'Barometer':'GPS'} · Climbed ${len(up)} and descended ${len(dn)} over ${mins} min.`:`Tap Start, then walk or hike. ${BARO?'Your phone\'s barometer':'GPS altitude'} records every climb and descent.`}</p>
   ${al.length>1?`<div class="card">${chart(al,al.length-1,'Start','Now',120)}<div class="row lbl" style="margin-top:8px"><span>Lowest ${len(Math.min(...al))}</span><span>Highest ${len(Math.max(...al))}</span></div></div>`:''}
-  <div class="card"><div class="row"><span class="lbl">Calibrated altitude</span><button class="btn" onclick="locate()">Recalibrate</button></div><div class="big">${len(D.el)}</div><div class="lbl">Pressure here ${f(D.s[D.n])} ${S.unit}</div></div>`;
+  <div class="card"><div class="row"><span class="lbl">Calibrated altitude</span><button class="btn" onclick="locate(1)">Recalibrate</button></div><div class="big">${len(D.el)}</div><div class="lbl">Pressure here ${f(D.s[D.n])} ${S.unit}</div></div>`;
 };
 V.j=()=>{
   const g={falling:[],steady:[],rising:[]};S.j.forEach(j=>g[j.k].push(j.f));
@@ -139,12 +181,12 @@ V.j=()=>{
   <div class="row"><span class="lbl">Notes</span><button class="pill" onclick="csv()">Export CSV</button></div>
   ${S.j.map((j,i)=>`<div class="ev"><div style="flex:1"><b>${esc(j.g||'Note')}</b> <span class="lbl">${F[j.f]} · ${f(j.p)} ${S.unit} · ${j.k}</span><div>${esc(j.n)}</div><div class="lbl">${new Date(j.t).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}</div></div><button class="pill" onclick="S.j.splice(${i},1);save();render()">Delete</button></div>`).join('')}`;
 };
-V.s=()=>`<div class="card"><label>Pressure unit</label><select onchange="S.unit=this.value;save();render()">${Object.keys(U).map(u=>`<option ${u==S.unit?'selected':''}>${u}</option>`).join('')}</select></div>
+V.s=()=>`<div class="card"><label>Appearance</label><div class="seg">${[['system','Automatic'],['light','Light'],['dark','Dark']].map(([k,n])=>`<button class="${S.theme==k?'on':''}" onclick="S.theme='${k}';save();theme();render()">${n}</button>`).join('')}</div></div><div class="card"><label>Pressure unit</label><select onchange="S.unit=this.value;save();render()">${Object.keys(U).map(u=>`<option ${u==S.unit?'selected':''}>${u}</option>`).join('')}</select></div>
   <div class="card"><div class="lbl" style="margin-bottom:8px">Places</div>${S.places.map((p,i)=>`<div class="row" style="margin:6px 0"><span>${esc(p.name)}</span><button class="pill" onclick="S.places.splice(${i},1);S.cur=0;save();S.places.length?load():(D=0,render())">Remove</button></div>`).join('')||'<p class="lbl">No places yet.</p>'}
   <div class="row" style="margin-top:12px"><input id="q" placeholder="Search a city" onkeydown="if(event.key=='Enter')find()"><button class="btn" onclick="find()">Search</button></div>
   ${R.map((r,i)=>`<div class="row" style="margin-top:8px"><span>${esc(r.name)}, ${esc(r.admin1||r.country_code||'')}</span><button class="pill" onclick="addP(${i})">Add</button></div>`).join('')}
-  <button class="btn g" style="margin-top:12px" onclick="locate()">Use my location</button></div>
-  <p class="lbl">${esc(msg=='Loading…'?'':msg)}</p><p class="lbl">Forecast and history data: Open-Meteo. Readings are general information, not for navigation or safety decisions.</p><p class="lbl"><a href="privacy.html" style="color:var(--ac)">Privacy policy</a> · <a href="support.html" style="color:var(--ac)">Help</a> · <a href="mailto:gwynnllc@proton.me" style="color:var(--ac)">Contact us</a></p><button class="btn g" style="margin-top:8px" onclick="wipe()">Erase all my data</button>`;
+  <div class="row" style="margin-top:12px"><span>Use my location automatically</span><label class="sw"><input type="checkbox" ${S.gps?'checked':''} onchange="S.gps=this.checked;save();S.gps?locate(1):(S.places=S.places.filter(x=>!x.gps),S.cur=0,save(),S.places.length?load():render())"><span></span></label></div></div>
+  <p class="lbl">${esc(msg=='Loading…'?'':msg)}</p><p class="lbl">Forecast and history data: Open-Meteo. Readings are general information, not for navigation or safety decisions.</p><p class="lbl"><a href="privacy.html" style="color:var(--ac)">Privacy policy</a> · <a href="support.html" style="color:var(--ac)">Help</a> · <a href="mailto:gwynnllc@proton.me" style="color:var(--ac)">Contact us</a></p><button class="btn g" style="margin-top:8px;color:#FF3B30" onclick="wipe()">Erase all my data</button>`;
 
 async function find(){const q=$('#q').value.trim();if(!q)return;const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&name='+encodeURIComponent(q))).json();R=j.results||[];if(!R.length)msg='No match. Try a nearby city.';render()}
 function addP(i){const r=R[i];S.places.push({name:r.name+(r.admin1?', '+r.admin1:''),lat:r.latitude,lon:r.longitude});S.cur=S.places.length-1;R=[];save();tab='p';load()}
@@ -173,7 +215,7 @@ V.m=()=>{if(!MAP){loadMap();return'<p class="lbl">Loading map…</p>'}if(MAP.err
   const lab=vals.map((v,n)=>n%2||n==hi||n==lo||n==24?'':`<text x="${n%7*c+c/2}" y="${Math.floor(n/7)*c+c/2+4}" text-anchor="middle" font-size="10" fill="#06232c">${f(v)}</text>`).join('');
   const HL=(n,l,cl)=>`<text x="${n%7*c+c/2}" y="${Math.floor(n/7)*c+c/2+9}" text-anchor="middle" font-size="26" font-weight="800" fill="${cl}" stroke="#081317" stroke-width="1">${l}</text>`;
   return`<div class="row"><button class="ic" onclick="go('p')">‹</button><b>Pressure map</b><span style="width:40px"></span></div>
-  <div class="card" style="padding:8px"><svg viewBox="0 0 336 336" style="width:100%;border-radius:16px;display:block;background:#10222a"><defs><filter id="bl" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter><clipPath id="cp"><rect width="336" height="336" rx="16"/></clipPath></defs><g clip-path="url(#cp)"><g filter="url(#bl)">${cells}</g></g>${lab}${HL(hi,'H','#0c5a2a')}${HL(lo,'L','#7a4a00')}<circle cx="168" cy="168" r="9" fill="var(--ac)" stroke="#fff" stroke-width="3"/></svg><div class="lbl" style="text-align:center;margin-top:6px">About 900 km across, centered on ${esc(S.places[S.cur].name)}</div></div>
+  <div class="card" style="padding:8px"><svg viewBox="0 0 336 336" style="width:100%;border-radius:16px;display:block;background:var(--map)"><defs><filter id="bl" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter><clipPath id="cp"><rect width="336" height="336" rx="16"/></clipPath></defs><g clip-path="url(#cp)"><g filter="url(#bl)">${cells}</g></g>${lab}${HL(hi,'H','#0c5a2a')}${HL(lo,'L','#7a4a00')}<circle cx="168" cy="168" r="9" fill="var(--ac)" stroke="#fff" stroke-width="3"/></svg><div class="lbl" style="text-align:center;margin-top:6px">About 900 km across, centered on ${esc(S.places[S.cur].name)}</div></div>
   <div class="card"><div class="row"><div><div class="lbl">${mapH?'+'+mapH+'h':'Now'}</div><b>${dy(MAP.t[h])} ${tm(MAP.t[h])}</b></div><div style="text-align:right"><div class="lbl">Range</div><b>${f(mn)}–${f(mx)}</b></div></div>
   <input type="range" min="0" max="48" step="6" value="${mapH}" oninput="mapH=+this.value;render()" style="padding:0;margin-top:12px;accent-color:var(--ac)"><div class="row lbl"><span>Now</span><span>+12h</span><span>+24h</span><span>+36h</span><span>+48h</span></div></div>`};
 function go(t){tab=t;render()}
@@ -182,12 +224,12 @@ function render(){
   $('#nav').innerHTML=[['p','◔','Pressure'],['f','∿','Forecast'],['l','◉','Alerts'],['a','▲','Altitude'],['j','✎','Journal']].map(([k,i,n])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')"><b>${i}</b>${n}</button>`).join('');
   $('#v').innerHTML=tab=='s'?V.s():D?V[tab]():`<p class="lbl" style="margin-top:24px">${esc(msg)}</p>`;
 }
-render();
+theme();render();
 if(sess.on)track();
-S.places.length?load():locate();sensor();
+if(S.places.length)load();S.gps?locate():S.places.length||noLoc('Search for a city to get started.');sensor();
 setInterval(()=>S.places.length&&load(),9e5);
-document.addEventListener('visibilitychange',()=>!document.hidden&&S.places.length&&load());
-navigator.serviceWorker?.register('sw.js');
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;S.places.length&&load();S.gps&&locate()});
+if(!NAT&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>{bgCfg();bgReg()}).catch(()=>{});
 
 function wipe(){if(!confirm('Erase all places, settings, journal notes and altitude sessions from this device? This cannot be undone.'))return;try{if(NAT&&PL.LocalNotifications)PL.LocalNotifications.getPending().then(r=>r.notifications.length&&PL.LocalNotifications.cancel({notifications:r.notifications}))}catch(e){}localStorage.removeItem('isobar');localStorage.removeItem('isob_s');Object.keys(localStorage).filter(k=>k.startsWith('isob')).forEach(k=>localStorage.removeItem(k));if(window.caches)caches.keys().then(ks=>ks.forEach(k=>caches.delete(k)));location.reload()}
 </script></body></html>
