@@ -1,7 +1,7 @@
 # Isobar 1.1: publishing to Apple, Google Play and Microsoft
 
 Bundle / package id is set to `com.gwynnllc.isobar` everywhere. Contact: gwynnllc@proton.me.
-The only thing left to fill in is YOUR-DOMAIN, once you host the site in step 0.
+The only thing left to fill in is isobar-rho.vercel.app, once you host the site in step 0.
 
 ## What's new in 1.1
 - Pressure map (highs and lows around you, now to +48 hours), 30-day and 90-day history.
@@ -14,14 +14,14 @@ The only thing left to fill in is YOUR-DOMAIN, once you host the site in step 0.
 
 ## 0. Host the site (needed for all three)
 1. Go to vercel.com, sign up free, drag this whole folder in. It deploys in about a minute.
-2. Note your URL (for example isobar-gwynn.vercel.app). This is YOUR-DOMAIN.
-3. Check https://YOUR-DOMAIN/privacy.html loads. Every store asks for this link.
+2. Note your URL (for example isobar-gwynn.vercel.app). This is isobar-rho.vercel.app.
+3. Check https://isobar-rho.vercel.app/privacy.html loads. Every store asks for this link.
 4. `.well-known/assetlinks.json` is already in place for Android.
 
 ## 1. Microsoft Store (easiest, free)
 1. Create a free individual developer account at partner.microsoft.com/dashboard.
 2. Reserve the name "Isobar: Pressure & Altitude" (or a variant if taken).
-3. Go to pwabuilder.com, enter YOUR-DOMAIN, Package for stores > Windows. Paste the Package ID and Publisher values Partner Center shows you.
+3. Go to pwabuilder.com, enter isobar-rho.vercel.app, Package for stores > Windows. Paste the Package ID and Publisher values Partner Center shows you.
 4. Upload the .msixbundle in Partner Center. Screenshots: `store-assets/microsoft/` (1366x768). Logo: `icons/windows-300.png`. Privacy URL. Age rating questionnaire. Submit.
 
 ## 2. Google Play ($25 one time)
