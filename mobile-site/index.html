@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>Isobar for iPhone and Android</title><meta name="description" content="Isobar: live barometric pressure, a 10-day pressure forecast, alerts before big swings, a pressure map, altitude and a pressure journal.">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-512.png">
+<meta property="og:title" content="Isobar for iPhone and Android"><meta property="og:image" content="icons/icon-512.png">
+<style>
+:root{color-scheme:light dark;
+--bg:#F2F2F7;--p:#FFFFFF;--p2:#E9E9EE;--tx:#000;--mu:rgba(60,60,67,.6);--sep:rgba(60,60,67,.18);
+--up:#248A3D;--dn:#C93400;--ac:#007AA3;--onac:#fff;--sw:#34C759;--bar:rgba(249,249,251,.78);--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);
+--glassA:#5AC8FA;--glassB:#0A84FF;--glassTx:#fff;--map:#E5ECF0}
+:root[data-theme=dark]{--bg:#000;--p:#1C1C1E;--p2:#2C2C2E;--tx:#fff;--mu:rgba(235,235,245,.6);--sep:rgba(84,84,88,.6);
+--up:#30D158;--dn:#FF9F0A;--ac:#64D2FF;--onac:#00222E;--sw:#30D158;--bar:rgba(22,22,24,.78);--shadow:none;
+--glassA:#0B3A5B;--glassB:#04121F;--glassTx:#fff;--map:#0E1A20}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--p:#1C1C1E;--p2:#2C2C2E;--tx:#fff;--mu:rgba(235,235,245,.6);--sep:rgba(84,84,88,.6);
+--up:#30D158;--dn:#FF9F0A;--ac:#64D2FF;--onac:#00222E;--sw:#30D158;--bar:rgba(22,22,24,.78);--shadow:none;--glassA:#0B3A5B;--glassB:#04121F;--glassTx:#fff;--map:#0E1A20}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--tx);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+body{max-width:520px;margin:auto;min-height:100vh;padding:calc(env(safe-area-inset-top) + 8px) 16px calc(110px + env(safe-area-inset-bottom))}
+.big,header select,.num{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0 2px}
+select,input,textarea,button{font:inherit;color:inherit}
+select,input,textarea{background:var(--p2);border:0;border-radius:10px;padding:11px 12px;width:100%;appearance:none;-webkit-appearance:none}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:0}
+header select{font-size:30px;font-weight:700;letter-spacing:-.02em;background:none;width:auto;padding:0;max-width:calc(100% - 48px);color:var(--tx);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.card{background:var(--p);border-radius:20px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+.lbl{color:var(--mu);font-size:13px;letter-spacing:-.005em}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{display:inline-block;background:var(--ac);color:var(--onac);border:0;border-radius:12px;padding:12px 18px;font-weight:600;text-align:center;text-decoration:none;transition:transform .12s,opacity .12s;cursor:pointer}
+.btn:active{transform:scale(.97);opacity:.85}.btn:disabled{opacity:.4}.btn.g{background:var(--p2);color:var(--ac)}.btn.w{width:100%}.btn.red{background:#FF3B30;color:#fff}
+a{color:var(--ac)}h1{font-size:34px;font-weight:700;letter-spacing:-.025em;margin:6px 0 4px}h2{font-size:20px;font-weight:600;letter-spacing:-.015em;margin-bottom:6px}
+.pro{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:6px;background:var(--ac);color:var(--onac);vertical-align:2px;margin-left:4px}
+.f{display:grid;gap:10px}.note{font-size:15px;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--p2)}.note.err{color:#FF3B30}.note.ok{color:var(--up)}
+ul.c{padding-left:20px;margin:8px 0}ul.c li{margin:5px 0}
+.seg{display:flex;background:var(--p2);border-radius:9px;padding:2px;margin-bottom:12px}.seg button{flex:1;border:0;background:none;padding:7px 0;border-radius:7px;font-size:13px;font-weight:500;color:var(--tx);cursor:pointer}.seg button.on{background:var(--p);box-shadow:0 3px 8px rgba(0,0,0,.12)}
+:root[data-theme=dark] .seg button.on{background:#636366}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.plan{background:var(--p2);border-radius:16px;padding:14px;text-align:left;border:0;color:var(--tx);cursor:pointer}.plan b{display:block;font-size:22px;letter-spacing:-.02em}.plan .lbl{display:block}
+.save{color:var(--up);font-weight:600;font-size:13px}
+.lnk{display:flex;justify-content:space-between;padding:12px 0;border-top:.5px solid var(--sep);text-decoration:none;color:var(--tx)}.lnk:first-child{border-top:0}
+body{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.hero{background:linear-gradient(160deg,var(--glassA),var(--glassB));color:var(--glassTx)}
+
+body{max-width:980px;padding:calc(env(safe-area-inset-top) + 24px) 20px 40px}
+.hero2{text-align:center;padding:36px 0 16px}.hero2 img{width:128px;height:128px;border-radius:29px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.hero2 h1{font-size:clamp(34px,6vw,56px);letter-spacing:-.035em;line-height:1.05;margin:22px 0 10px}.hero2 p.sub{font-size:20px;color:var(--mu);max-width:560px;margin:0 auto}
+.stores{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:26px 0 14px}.soon{display:inline-flex;flex-direction:column;align-items:flex-start;background:var(--tx);color:var(--bg);border-radius:12px;padding:8px 18px;min-width:200px;cursor:default;user-select:none}.soon small{font-size:11px;opacity:.75}.soon b{font-size:17px;font-weight:600}
+.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.shots{display:flex;gap:18px;justify-content:center;margin:34px 0 10px;flex-wrap:wrap}.shots img{width:min(270px,42vw);border-radius:28px;box-shadow:0 12px 40px rgba(0,0,0,.18);background:var(--p)}
+.sec{margin-top:56px}.sec>h2{font-size:clamp(26px,4vw,36px);letter-spacing:-.03em;text-align:center;margin-bottom:18px}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.feats .card{margin:0}.feats .ico{font-size:24px;color:var(--ac);line-height:1;margin-bottom:10px;display:block}.feats p{color:var(--mu);font-size:15px;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:16px}th,td{padding:12px 10px;text-align:left;border-top:.5px solid var(--sep)}thead th{border-top:0;font-size:13px;color:var(--mu);font-weight:600}td+td,th+th{text-align:center;width:28%}tr.price td{font-weight:600}
+.y{color:var(--up);font-weight:700}.n{color:var(--mu)}
+footer{margin-top:56px;padding-top:20px;border-top:.5px solid var(--sep);text-align:center;font-size:14px;color:var(--mu)}footer a{margin:0 8px}
+</style></head><body>
+<section class="hero2">
+<img src="icons/icon-512.png" alt="Isobar app icon" width="128" height="128">
+<h1>Isobar for iPhone and Android</h1>
+<p class="sub">Live air pressure, a 10-day pressure forecast and alerts before big swings.</p>
+<div class="stores" aria-label="App store availability"><span class="soon" aria-disabled="true"><small>Coming soon to the</small><b>App Store</b></span><span class="soon" aria-disabled="true"><small>Coming soon to</small><b>Google Play</b></span></div>
+<div class="cta"><a class="btn" href="https://isobar-9bu.pages.dev">Use it now in your browser</a><a class="btn g" href="https://isobar-9bu.pages.dev/account.html">Get Pro</a></div>
+</section>
+<div class="shots"><img src="screenshots/phone-1.png" alt="Isobar showing live pressure" loading="lazy"><img src="screenshots/phone-2.png" alt="Isobar showing the pressure forecast" loading="lazy"></div>
+
+<section class="sec"><h2>Everything about pressure, at a glance</h2><div class="feats">
+<div class="card"><span class="ico">◔</span><b>Live pressure</b><p>Current pressure where you are, its 3-hour trend and the next 12 hours. Uses your phone's barometer when it has one.</p></div>
+<div class="card"><span class="ico">∿</span><b>Pressure forecast</b><p>See where pressure is heading hour by hour and day by day, plus past history.</p></div>
+<div class="card"><span class="ico">◉</span><b>Alerts before big swings</b><p>A notification ahead of large rises and drops, with quiet hours for the night.</p></div>
+<div class="card"><span class="ico">▦</span><b>Pressure map</b><p>Highs and lows around you for the next 48 hours.</p></div>
+<div class="card"><span class="ico">▲</span><b>Altitude</b><p>Record climbs and descents on a walk or hike with your phone's barometer or GPS.</p></div>
+<div class="card"><span class="ico">✎</span><b>Pressure journal</b><p>Jot down notes and see how they line up with rising, steady and falling pressure, based only on your own entries.</p></div>
+</div></section>
+
+<section class="sec"><h2>Free and Pro</h2><div class="card" style="padding:8px 16px"><table>
+<thead><tr><th></th><th>Free</th><th>Pro</th></tr></thead><tbody>
+<tr><td>Live pressure, trend and next 12 hours</td><td class="y">✓</td><td class="y">✓</td></tr>
+<tr><td>Pressure forecast</td><td>3 days</td><td>10 days</td></tr>
+<tr><td>Pressure history</td><td>30 days</td><td>90 days</td></tr>
+<tr><td>Alerts before big swings</td><td>Default rule</td><td>Your own swing size, lead time and quiet hours</td></tr>
+<tr><td>Pressure map</td><td class="n">—</td><td class="y">✓</td></tr>
+<tr><td>Altitude</td><td class="y">✓</td><td class="y">✓</td></tr>
+<tr><td>Pressure journal</td><td class="y">✓</td><td class="y">✓</td></tr>
+<tr><td>Journal CSV export</td><td class="n">—</td><td class="y">✓</td></tr>
+<tr class="price"><td>Price</td><td>Free</td><td>$2.99/month<br>or $19.99/year <span class="save">save 44%</span></td></tr>
+</tbody></table></div>
+<div class="cta" style="margin-top:18px"><a class="btn" href="https://isobar-9bu.pages.dev/account.html">Get Pro</a><a class="btn g" href="https://isobar-9bu.pages.dev">Use it now in your browser</a></div>
+<p class="lbl" style="text-align:center;margin-top:12px">Pressure data from Open-Meteo. Readings are general information, not for navigation or safety decisions.</p></section>
+
+<footer><a href="https://isobar-9bu.pages.dev/privacy.html">Privacy</a><a href="https://isobar-9bu.pages.dev/support.html">Support</a><a href="https://isobar-9bu.pages.dev/delete-account.html">Delete account</a><p style="margin-top:12px">© 2026 Gwynn LLC</p></footer>
+</body></html>
