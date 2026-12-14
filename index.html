@@ -63,7 +63,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',theme);
 const save=()=>{localStorage.isobar=JSON.stringify(S);bgCfg()};
 function bgCfg(){try{const p=S.places[S.cur];if(!p||!window.caches)return;caches.open('isobar-data').then(c=>c.match('/__isobar_cfg').then(r=>r?r.json():{}).then(o=>c.put('/__isobar_cfg',new Response(JSON.stringify({last:o.last||0,notif:S.notif,lat:p.lat,lon:p.lon,name:p.name,lead:S.lead,thrHpa:S.thr,qs:S.qs,qe:S.qe})))))}catch(e){}}
 async function bgReg(){try{const r=await navigator.serviceWorker?.ready;if(!r)return;if('periodicSync'in r){const st=await navigator.permissions.query({name:'periodic-background-sync'}).catch(()=>({state:'denied'}));if(st.state==='granted')await r.periodicSync.register('isobar-check',{minInterval:36e5})}}catch(e){}}
-let D,tab='p',rng='24H',msg='Loading…',R=[],T=[],wid,sess=JSON.parse(localStorage.isob_s||'{"on":false,"s":[]}');
+let D,tab=(new URLSearchParams(location.search).get('tab')||'p'),rng='24H',msg='Loading…',R=[],T=[],wid,sess=JSON.parse(localStorage.isob_s||'{"on":false,"s":[]}');
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const U={inHg:[.02953,2],hPa:[1,1],mbar:[1,1],mmHg:[.750062,1],kPa:[.1,2]};
 const cv=h=>h*U[S.unit][0],f=h=>cv(h).toFixed(U[S.unit][1]),sg=h=>(h<0?'−':'+')+Math.abs(cv(h)).toFixed(U[S.unit][1]);
