@@ -1,8 +1,9 @@
-const C='isobar-v5',DATA='isobar-data',A=['./','index.html','manifest.webmanifest','icon.svg','privacy.html','support.html','icons/icon-192.png','icons/icon-512.png'];
+const C='isobar-v6',DATA='isobar-data',A=['./','index.html','config.js','account.html','delete-account.html','manifest.webmanifest','icon.svg','privacy.html','support.html','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(A)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==DATA).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 // App files: network first, offline from cache. Pressure data: network first, last good copy when offline.
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;
+  if(/(^|\.)(supabase\.co|stripe\.com|stripe\.network)$/.test(u.hostname))return; // accounts and payments: never cached
   if(u.origin===location.origin){e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(C).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request).then(r=>r||caches.match('index.html'))));return}
   if(u.hostname.endsWith('open-meteo.com')){e.respondWith(fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open(DATA).then(x=>x.put(e.request,c))}return r}).catch(()=>caches.match(e.request)))}});
 // Background check (installed app on Android Chrome/Edge/Windows): looks for a big pressure swing and alerts.

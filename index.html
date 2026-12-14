@@ -49,19 +49,32 @@ nav button.on{color:var(--ac)}nav b{display:block;font-size:22px;line-height:1.2
 .seg{display:flex;background:var(--p2);border-radius:9px;padding:2px}.seg button{flex:1;border:0;background:none;padding:7px 0;border-radius:7px;font-size:13px;font-weight:500;color:var(--tx)}.seg button.on{background:var(--p);box-shadow:0 3px 8px rgba(0,0,0,.12)}
 :root[data-theme=dark] .seg button.on{background:#636366}
 a{color:var(--ac)}
+.pro{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:6px;background:var(--ac);color:var(--onac);vertical-align:2px;margin-left:4px}
+input:disabled{opacity:.55}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><select id="pl" onchange="S.cur=+this.value;save();load()"></select><button class="ic" onclick="go('s')" aria-label="Settings">⚙</button></header>
 <main id="v"></main>
 <nav id="nav"></nav>
+<script src="config.js"></script>
 <script>
 const Cap=window.Capacitor,NAT=!!Cap?.isNativePlatform?.(),PL=Cap?.Plugins||{},BARO=NAT&&PL.Barometer;
 let live=null,baroOK=false,mapH=0,MAP=null;
 const S=Object.assign({places:[],cur:0,unit:'inHg',alt:'ft',thr:2,lead:3,qs:22,qe:7,j:[],notif:false,gps:true,theme:'system'},JSON.parse(localStorage.isobar||'{}'));
 function theme(){const r=document.documentElement;S.theme==='system'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',S.theme);const dk=S.theme==='dark'||(S.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);try{if(NAT&&PL.StatusBar)PL.StatusBar.setStyle({style:dk?'DARK':'LIGHT'})}catch(e){}}
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',theme);
+// Isobar Pro: cached flag in localStorage 'isob_pro', refreshed from Supabase when a session exists. Fails open to the cached value; free mode needs no account or network.
+const ISO=window.ISOBAR||{},DEF={thr:2,lead:3,qs:22,qe:7};
+const isPro=()=>{try{return JSON.parse(localStorage.isob_pro||'{}').pro===true}catch(e){return false}},AR=()=>isPro()?S:DEF;
+const PRO='<span class="pro">PRO</span>',upsell=t=>`<a class="card row" href="account.html" style="color:inherit;text-decoration:none"><span><b>${t}</b><div class="lbl">Isobar Pro · $2.99/month or $19.99/year</div></span><span class="btn" style="flex:none">See Pro</span></a>`;
+async function proSync(){try{const ref=(ISO.SUPABASE_URL||'').split('//')[1]?.split('.')[0];if(!ref||!ISO.SUPABASE_KEY||!navigator.onLine)return;
+  if(!localStorage['sb-'+ref+'-auth-token']){if(localStorage.isob_pro){localStorage.removeItem('isob_pro');sched();bgCfg();render()}return}
+  if(!window.supabase)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+  const sb=window._sb||(window._sb=supabase.createClient(ISO.SUPABASE_URL,ISO.SUPABASE_KEY)),{data:{session}}=await sb.auth.getSession();if(!session)return;
+  const{data,error}=await sb.from('profiles').select('is_pro,plan,current_period_end').eq('id',session.user.id).maybeSingle();if(error)return;
+  const was=isPro();localStorage.isob_pro=JSON.stringify({pro:!!data?.is_pro,plan:data?.plan||null,end:data?.current_period_end||null,at:Date.now()});if(was!==isPro()){sched();bgCfg();render()}}catch(e){}}
 const save=()=>{localStorage.isobar=JSON.stringify(S);bgCfg()};
-function bgCfg(){try{const p=S.places[S.cur];if(!p||!window.caches)return;caches.open('isobar-data').then(c=>c.match('/__isobar_cfg').then(r=>r?r.json():{}).then(o=>c.put('/__isobar_cfg',new Response(JSON.stringify({last:o.last||0,notif:S.notif,lat:p.lat,lon:p.lon,name:p.name,lead:S.lead,thrHpa:S.thr,qs:S.qs,qe:S.qe})))))}catch(e){}}
+function bgCfg(){try{const p=S.places[S.cur];if(!p||!window.caches)return;caches.open('isobar-data').then(c=>c.match('/__isobar_cfg').then(r=>r?r.json():{}).then(o=>c.put('/__isobar_cfg',new Response(JSON.stringify({last:o.last||0,notif:S.notif,lat:p.lat,lon:p.lon,name:p.name,lead:AR().lead,thrHpa:AR().thr,qs:AR().qs,qe:AR().qe})))))}catch(e){}}
 async function bgReg(){try{const r=await navigator.serviceWorker?.ready;if(!r)return;if('periodicSync'in r){const st=await navigator.permissions.query({name:'periodic-background-sync'}).catch(()=>({state:'denied'}));if(st.state==='granted')await r.periodicSync.register('isobar-check',{minInterval:36e5})}}catch(e){}}
 let D,tab=(new URLSearchParams(location.search).get('tab')||'p'),rng='24H',msg='Loading…',R=[],T=[],wid,sess=JSON.parse(localStorage.isob_s||'{"on":false,"s":[]}');
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -107,7 +120,7 @@ function nextX(){const m=D.m;for(let i=D.n+1;i<m.length-3;i++){const w=m.slice(i
 function events(){
   const m=D.m,o=[];let c=null;
   for(let i=D.n;i+6<m.length;i++){
-    const d=m[i+6]-m[i];if(Math.abs(d)<S.thr){continue}
+    const d=m[i+6]-m[i];if(Math.abs(d)<AR().thr){continue}
     if(c&&Math.sign(d)==c.g&&i<=c.e)c.e=i+6;else o.push(c={s:i,e:i+6,g:Math.sign(d)});
   }
   return o.map(e=>({...e,d:m[e.e]-m[e.s]})).slice(0,12);
@@ -134,33 +147,36 @@ V.p=()=>{
   <div class="card"><div class="row"><span class="lbl">${e?(e.d>0?'Rise':'Drop')+' ahead':'No big swings ahead'}</span>${e?`<span class="lbl">${dy(D.t[e.s])} ${tm(D.t[e.s])}–${tm(D.t[e.e])}</span>`:''}</div>${e?`<div class="big ${e.d>0?'up':'dn'}">${sg(e.d)} <span class="lbl">${S.unit}</span></div>`:''}</div>
   <div class="card"><div class="lbl" style="margin-bottom:8px">Next 12 hours</div><div class="row">${nx}</div></div>
   <div class="card"><div class="lbl" style="margin-bottom:8px">Past 12 and next 12 hours</div>${chart(D.m.slice(D.n-12,D.n+13),12,'12 hr ago','+12 hr')}</div>
-  <button class="card row" style="width:100%;border:0;color:inherit;text-align:left" onclick="go('m')"><span><b>Pressure map</b><div class="lbl">Highs and lows around you, next 48 hours</div></span><span class="lbl">›</span></button>`;
+  <button class="card row" style="width:100%;border:0;color:inherit;text-align:left" onclick="go('m')"><span><b>Pressure map</b><div class="lbl">Highs and lows around you, next 48 hours</div></span><span class="lbl">${isPro()?'':PRO} ›</span></button>`;
 };
 V.f=()=>{
-  const end={'24H':D.n+12,'7D':D.n+168,'10D':D.m.length-1,'30D':D.n,'90D':D.n}[rng],a={'24H':D.n-12,'7D':D.n-24,'10D':D.n,'30D':Math.max(0,D.n-720),'90D':Math.max(0,D.n-2160)}[rng],hist=rng=='30D'||rng=='90D',v=D.m.slice(a,end+1),fu=D.m.slice(D.n,end+1),net=D.m[end]-D.m[D.n];
-  const dd=days().slice(0,rng=='10D'?10:7),lab=t=>rng=='24H'?tm(t):hist?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):dy(t),hv=D.m.slice(a,D.n+1);
+  const P=isPro();if(!P&&rng=='7D')rng='3D';if(P&&rng=='3D')rng='7D';
+  const RS=P?['24H','7D','10D','30D','90D']:['24H','3D','10D','30D','90D'],tb=`<div class="tabs">${RS.map(r=>`<button class="${r==rng?'on':''}" onclick="rng='${r}';render()">${r}${!P&&(r=='10D'||r=='90D')?'<sup style="font-size:8px;font-weight:700;color:var(--ac)"> PRO</sup>':''}</button>`).join('')}</div>`;
+  if(!P&&(rng=='10D'||rng=='90D'))return`<div class="lbl">${rng=='10D'?'Next 10 days':'Past 90 days'}</div><div class="big">${PRO}</div>${tb}${upsell(rng=='10D'?'See the full 10-day forecast':'See 90 days of history')}<p class="lbl">Free includes the next 3 days and the past 30 days.</p>`;
+  const end={'24H':D.n+12,'3D':D.n+72,'7D':D.n+168,'10D':D.m.length-1,'30D':D.n,'90D':D.n}[rng],a={'24H':D.n-12,'3D':D.n-24,'7D':D.n-24,'10D':D.n,'30D':Math.max(0,D.n-720),'90D':Math.max(0,D.n-2160)}[rng],hist=rng=='30D'||rng=='90D',v=D.m.slice(a,end+1),fu=D.m.slice(D.n,end+1),net=D.m[end]-D.m[D.n];
+  const dd=days().slice(0,!P||rng=='3D'?3:rng=='10D'?10:7),lab=t=>rng=='24H'?tm(t):hist?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):dy(t),hv=D.m.slice(a,D.n+1);
   const bars=dd.map((x,i)=>{const h=Math.min(46,Math.abs(x.d)*9+4);return`<div class="bc"><div class="bt">${x.d>0?`<i class="u" style="height:${h}px"></i>`:''}</div><div class="bb">${x.d<0?`<i class="d" style="height:${h}px"></i>`:''}</div><b>${i?dy(x.t):'Today'}</b><div class="lbl" style="font-size:11px">${sg(x.d)}</div></div>`}).join('');
   if(hist)return`<div class="lbl">Past ${rng=='30D'?'30':'90'} days</div><div class="row"><div class="big">${f(Math.min(...hv))}–${f(Math.max(...hv))} <span class="lbl">${S.unit}</span></div></div>
-  <div class="tabs">${['24H','7D','10D','30D','90D'].map(r=>`<button class="${r==rng?'on':''}" onclick="rng='${r}';render()">${r}</button>`).join('')}</div>
+  ${tb}
   <div class="card">${chart(v,v.length-1,lab(D.t[a]),'Now',170)}</div>
   <div class="g2"><div class="card"><div class="lbl">Lowest</div><b style="font-size:22px">${f(Math.min(...hv))}</b></div><div class="card"><div class="lbl">Highest</div><b style="font-size:22px">${f(Math.max(...hv))}</b></div></div>`;
-  return`<div class="lbl">Next ${rng=='24H'?'12 hours':rng=='7D'?'7 days':'10 days'}</div><div class="row"><div class="big">${sg(net)} <span class="lbl">${S.unit}</span></div><span class="${net<0?'dn':'up'}">${net<0?'Falling':'Rising'}</span></div>
-  <div class="tabs">${['24H','7D','10D','30D','90D'].map(r=>`<button class="${r==rng?'on':''}" onclick="rng='${r}';render()">${r}</button>`).join('')}</div>
+  return`<div class="lbl">Next ${rng=='24H'?'12 hours':rng=='3D'?'3 days':rng=='7D'?'7 days':'10 days'}</div><div class="row"><div class="big">${sg(net)} <span class="lbl">${S.unit}</span></div><span class="${net<0?'dn':'up'}">${net<0?'Falling':'Rising'}</span></div>
+  ${tb}
   <div class="card">${chart(v,D.n-a,lab(D.t[a]),lab(D.t[end]),170)}</div>
   <div class="card"><div class="lbl" style="margin-bottom:8px">Day by day change</div><div class="bars">${bars}</div></div>
-  <div class="g2"><div class="card"><div class="lbl">Lowest ahead</div><b style="font-size:22px">${f(Math.min(...fu))}</b></div><div class="card"><div class="lbl">Highest ahead</div><b style="font-size:22px">${f(Math.max(...fu))}</b></div></div>`;
+  <div class="g2"><div class="card"><div class="lbl">Lowest ahead</div><b style="font-size:22px">${f(Math.min(...fu))}</b></div><div class="card"><div class="lbl">Highest ahead</div><b style="font-size:22px">${f(Math.max(...fu))}</b></div></div>${P?'':upsell('See all 10 days with Pro')}`;
 };
 V.l=()=>{
-  const ev=events(),n=NAT?(S.notif?'granted':'default'):window.Notification?.permission;
-  return`<div class="lbl">Next 10 days</div><div class="big">${ev.length} <span class="lbl">alerts planned</span></div>
-  <div class="card" style="padding:6px 16px">${ev.map(e=>`<div class="ev"><i class="dot" style="background:var(--${e.d>0?'up':'dn'})"></i><div><b>${e.d>0?'Rise':'Drop'} ahead</b><div class="lbl">${sg(e.d)} ${S.unit} · ${tm(D.t[e.s])}–${tm(D.t[e.e])}</div><div class="lbl">Alert ${dy(D.t[e.s]-S.lead*36e5)} ${tm(D.t[e.s]-S.lead*36e5)}</div></div></div>`).join('')||'<p class="lbl" style="padding:12px 0">No swings above your threshold.</p>'}</div>
-  <div class="card"><div class="lbl" style="margin-bottom:10px">Alert rules</div><div class="g2">
-  <div><label>Swing size (${S.unit})</label><input type="number" step="any" value="${f(S.thr)}" onchange="S.thr=this.value/U[S.unit][0];save();render()"></div>
-  <div><label>Lead time (hours)</label><input type="number" min="0" value="${S.lead}" onchange="S.lead=+this.value;save();sched();render()"></div>
-  <div><label>Quiet from (hour)</label><input type="number" min="0" max="23" value="${S.qs}" onchange="S.qs=+this.value;save();sched()"></div>
-  <div><label>Quiet until (hour)</label><input type="number" min="0" max="23" value="${S.qe}" onchange="S.qe=+this.value;save();sched()"></div></div>
+  const P=isPro(),A=AR(),ev=P?events():events().filter(e=>D.t[e.s]<=Date.now()+72*36e5),dis=P?'':'disabled',n=NAT?(S.notif?'granted':'default'):window.Notification?.permission;
+  return`<div class="lbl">Next ${P?'10':'3'} days</div><div class="big">${ev.length} <span class="lbl">alerts planned</span></div>
+  <div class="card" style="padding:6px 16px">${ev.map(e=>`<div class="ev"><i class="dot" style="background:var(--${e.d>0?'up':'dn'})"></i><div><b>${e.d>0?'Rise':'Drop'} ahead</b><div class="lbl">${sg(e.d)} ${S.unit} · ${tm(D.t[e.s])}–${tm(D.t[e.e])}</div><div class="lbl">Alert ${dy(D.t[e.s]-A.lead*36e5)} ${tm(D.t[e.s]-A.lead*36e5)}</div></div></div>`).join('')||'<p class="lbl" style="padding:12px 0">No swings above your threshold.</p>'}</div>
+  <div class="card"><div class="lbl" style="margin-bottom:10px">Alert rules${P?'':' · Default rule'+PRO}</div><div class="g2">
+  <div><label>Swing size (${S.unit})</label><input type="number" step="any" ${dis} value="${f(A.thr)}" onchange="S.thr=this.value/U[S.unit][0];save();render()"></div>
+  <div><label>Lead time (hours)</label><input type="number" min="0" ${dis} value="${A.lead}" onchange="S.lead=+this.value;save();sched();render()"></div>
+  <div><label>Quiet from (hour)</label><input type="number" min="0" max="23" ${dis} value="${A.qs}" onchange="S.qs=+this.value;save();sched()"></div>
+  <div><label>Quiet until (hour)</label><input type="number" min="0" max="23" ${dis} value="${A.qe}" onchange="S.qe=+this.value;save();sched()"></div></div>
   <div class="row" style="margin-top:14px"><button class="btn" onclick="enableN()">${n=='granted'&&S.notif?'Notifications on':'Turn on notifications'}</button><button class="btn g" onclick="notify(ev[0]||{s:D.n,e:D.n+6,d:-2})">Send test</button></div>
-  <p class="lbl" style="margin-top:10px">${NAT?'Alerts are scheduled on your phone and arrive even when Isobar is closed. They refresh each time you open the app.':'Alerts fire while this page is open. Install the app to get alerts with it closed.'}</p></div>`;
+  <p class="lbl" style="margin-top:10px">${NAT?'Alerts are scheduled on your phone and arrive even when Isobar is closed. They refresh each time you open the app.':'Alerts fire while this page is open. Install the app to get alerts with it closed.'}</p></div>${P?'':upsell('Set your own swing size, lead time and quiet hours')}`;
 };
 V.a=()=>{
   const al=sess.s.map(x=>x[1]);let up=0,dn=0;
@@ -178,10 +194,10 @@ V.j=()=>{
   return`<div class="row"><div><div class="lbl">Your pattern</div><b style="font-size:22px">${S.j.length>=3?`You feel best when pressure is ${best}.`:'Log a few notes to see your pattern.'}</b></div></div>
   <div class="card">${Object.entries(g).map(([k,a])=>`<div class="row" style="margin:6px 0"><span style="width:70px">${k}</span><div style="flex:1;height:8px;background:var(--p2);border-radius:4px"><div style="width:${avg(a)/2*100}%;height:8px;border-radius:4px;background:var(--${k=='rising'?'up':k=='falling'?'dn':'mu'})"></div></div><span class="lbl" style="width:90px;text-align:right">${a.length} notes</span></div>`).join('')}<div class="lbl">Based only on your own notes.</div></div>
   <div class="card"><div class="g2"><select id="jf"><option value="2">Great</option><option value="1" selected>Good</option><option value="0">Not great</option></select><input id="jg" placeholder="Tag, like Hike"></div><textarea id="jn" rows="2" placeholder="What are you noticing?" style="margin:10px 0"></textarea><button class="btn" onclick="addJ()">Save note</button></div>
-  <div class="row"><span class="lbl">Notes</span><button class="pill" onclick="csv()">Export CSV</button></div>
+  <div class="row"><span class="lbl">Notes</span>${isPro()?'<button class="pill" onclick="csv()">Export CSV</button>':`<a class="pill" href="account.html" style="text-decoration:none">Export CSV${PRO}</a>`}</div>
   ${S.j.map((j,i)=>`<div class="ev"><div style="flex:1"><b>${esc(j.g||'Note')}</b> <span class="lbl">${F[j.f]} · ${f(j.p)} ${S.unit} · ${j.k}</span><div>${esc(j.n)}</div><div class="lbl">${new Date(j.t).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}</div></div><button class="pill" onclick="S.j.splice(${i},1);save();render()">Delete</button></div>`).join('')}`;
 };
-V.s=()=>`<div class="card"><label>Appearance</label><div class="seg">${[['system','Automatic'],['light','Light'],['dark','Dark']].map(([k,n])=>`<button class="${S.theme==k?'on':''}" onclick="S.theme='${k}';save();theme();render()">${n}</button>`).join('')}</div></div><div class="card"><label>Pressure unit</label><select onchange="S.unit=this.value;save();render()">${Object.keys(U).map(u=>`<option ${u==S.unit?'selected':''}>${u}</option>`).join('')}</select></div>
+V.s=()=>`<a class="card row" href="account.html" style="color:inherit;text-decoration:none"><span><b>Account &amp; Pro</b><div class="lbl">${isPro()?'Isobar Pro':'Sign in or upgrade to Pro'}</div></span><span class="lbl">${isPro()?'<span class="pro">Pro</span>':''} ›</span></a><div class="card"><label>Appearance</label><div class="seg">${[['system','Automatic'],['light','Light'],['dark','Dark']].map(([k,n])=>`<button class="${S.theme==k?'on':''}" onclick="S.theme='${k}';save();theme();render()">${n}</button>`).join('')}</div></div><div class="card"><label>Pressure unit</label><select onchange="S.unit=this.value;save();render()">${Object.keys(U).map(u=>`<option ${u==S.unit?'selected':''}>${u}</option>`).join('')}</select></div>
   <div class="card"><div class="lbl" style="margin-bottom:8px">Places</div>${S.places.map((p,i)=>`<div class="row" style="margin:6px 0"><span>${esc(p.name)}</span><button class="pill" onclick="S.places.splice(${i},1);S.cur=0;save();S.places.length?load():(D=0,render())">Remove</button></div>`).join('')||'<p class="lbl">No places yet.</p>'}
   <div class="row" style="margin-top:12px"><input id="q" placeholder="Search a city" onkeydown="if(event.key=='Enter')find()"><button class="btn" onclick="find()">Search</button></div>
   ${R.map((r,i)=>`<div class="row" style="margin-top:8px"><span>${esc(r.name)}, ${esc(r.admin1||r.country_code||'')}</span><button class="pill" onclick="addP(${i})">Add</button></div>`).join('')}
@@ -191,17 +207,17 @@ V.s=()=>`<div class="card"><label>Appearance</label><div class="seg">${[['system
 async function find(){const q=$('#q').value.trim();if(!q)return;const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&name='+encodeURIComponent(q))).json();R=j.results||[];if(!R.length)msg='No match. Try a nearby city.';render()}
 function addP(i){const r=R[i];S.places.push({name:r.name+(r.admin1?', '+r.admin1:''),lat:r.latitude,lon:r.longitude});S.cur=S.places.length-1;R=[];save();tab='p';load()}
 function addJ(){S.j.unshift({t:Date.now(),p:D.m[D.n],k:kind(trend()),f:+$('#jf').value,g:$('#jg').value,n:$('#jn').value});save();render()}
-function csv(){const c='time,pressure_hPa,trend,feeling(0-2),tag,note\n'+S.j.map(j=>[new Date(j.t).toISOString(),j.p.toFixed(1),j.k,j.f,'"'+j.g.replace(/"/g,'""')+'"','"'+j.n.replace(/"/g,'""')+'"'].join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='pressure-journal.csv';a.click()}
+function csv(){if(!isPro())return location.href='account.html';const c='time,pressure_hPa,trend,feeling(0-2),tag,note\n'+S.j.map(j=>[new Date(j.t).toISOString(),j.p.toFixed(1),j.k,j.f,'"'+j.g.replace(/"/g,'""')+'"','"'+j.n.replace(/"/g,'""')+'"'].join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='pressure-journal.csv';a.click()}
 async function startS(){sess={on:true,t0:Date.now(),s:[]};if(BARO){try{const a=await BARO.isAvailable();if(a.available){baroOK=true;const base=D?D.el:0;await BARO.startAltitude();BARO.addListener('altitude',r=>{sess.s.push([Date.now(),base+r.relativeAltitude]);live={p:r.pressure};localStorage.isob_s=JSON.stringify(sess);if(tab=='a'||tab=='p')render()});return render()}}catch(e){}}track();render()}
 function stopS(){sess.on=false;if(baroOK){BARO.stopAltitude();BARO.removeAllListeners()}else navigator.geolocation.clearWatch(wid);localStorage.isob_s=JSON.stringify(sess);render()}
 function track(){wid=navigator.geolocation?.watchPosition(p=>{const c=p.coords;if(c.altitude!=null&&(c.altitudeAccuracy==null||c.altitudeAccuracy<20)){sess.s.push([Date.now(),c.altitude]);localStorage.isob_s=JSON.stringify(sess);if(tab=='a')render()}},()=>{},{enableHighAccuracy:true})}
 async function enableN(){if(NAT&&PL.LocalNotifications){const r=await PL.LocalNotifications.requestPermissions();S.notif=r.display=='granted';save();sched();return render()}if(!('Notification'in window))return alert('Notifications are not supported here.');if(await Notification.requestPermission()=='granted'){S.notif=true;save();sched()}render()}
-function quiet(at){const h=new Date(at).getHours();return S.qs>S.qe?(h>=S.qs||h<S.qe):(h>=S.qs&&h<S.qe)}
+function quiet(at){const h=new Date(at).getHours(),A=AR();return A.qs>A.qe?(h>=A.qs||h<A.qe):(h>=A.qs&&h<A.qe)}
 async function sched(){if(NAT&&PL.LocalNotifications){if(!S.notif||!D)return;const LN=PL.LocalNotifications,pend=await LN.getPending();if(pend.notifications.length)await LN.cancel({notifications:pend.notifications.map(n=>({id:n.id}))});
-  const list=events().map((e,i)=>({e,at:D.t[e.s]-S.lead*36e5,id:100+i})).filter(x=>x.at>Date.now()&&!quiet(x.at)).map(x=>({id:x.id,title:x.e.d<0?'Pressure drop ahead':'Pressure rise ahead',body:`${sg(x.e.d)} ${S.unit} · ${tm(D.t[x.e.s])}–${tm(D.t[x.e.e])} · ${S.places[S.cur].name}`,schedule:{at:new Date(x.at),allowWhileIdle:true}}));
+  const list=events().map((e,i)=>({e,at:D.t[e.s]-AR().lead*36e5,id:100+i})).filter(x=>x.at>Date.now()&&!quiet(x.at)).map(x=>({id:x.id,title:x.e.d<0?'Pressure drop ahead':'Pressure rise ahead',body:`${sg(x.e.d)} ${S.unit} · ${tm(D.t[x.e.s])}–${tm(D.t[x.e.e])} · ${S.places[S.cur].name}`,schedule:{at:new Date(x.at),allowWhileIdle:true}}));
   if(list.length)await LN.schedule({notifications:list});return}
   T.forEach(clearTimeout);T=[];if(!S.notif||!window.Notification||Notification.permission!='granted')return;
-  events().forEach(e=>{const at=D.t[e.s]-S.lead*36e5,w=at-Date.now(),h=new Date(at).getHours(),q=S.qs>S.qe?(h>=S.qs||h<S.qe):(h>=S.qs&&h<S.qe);if(w>0&&w<2**31-1&&!q)T.push(setTimeout(()=>notify(e),w))})}
+  events().forEach(e=>{const at=D.t[e.s]-AR().lead*36e5,w=at-Date.now(),q=quiet(at);if(w>0&&w<2**31-1&&!q)T.push(setTimeout(()=>notify(e),w))})}
 async function notify(e){if(NAT&&PL.LocalNotifications)return PL.LocalNotifications.schedule({notifications:[{id:99,title:e.d<0?'Pressure drop ahead':'Pressure rise ahead',body:`${sg(e.d)} ${S.unit} · ${S.places[S.cur]?.name||''}`,schedule:{at:new Date(Date.now()+1500)}}]});const t=e.d<0?'Pressure drop ahead':'Pressure rise ahead',o={body:`${sg(e.d)} ${S.unit} · ${tm(D.t[e.s])}–${tm(D.t[e.e])} · ${S.places[S.cur].name}`,icon:'icon.svg'},r=await navigator.serviceWorker?.getRegistration();r?r.showNotification(t,o):new Notification(t,o)}
 function widget(){if(!BARO||!D)return;const d=trend();BARO.saveWidget({pressure:f(D.m[D.n]),unit:S.unit,change:sg(d),trend:kind(d),place:S.places[S.cur]?.name||'',updated:Date.now()}).catch(()=>{})}
 async function sensor(){if(!BARO)return;try{const a=await BARO.isAvailable();if(!a.available)return;const r=await BARO.getPressure();live={p:r.pressure};render()}catch(e){}}
@@ -209,7 +225,7 @@ async function loadMap(){const p=S.places[S.cur];if(!p)return;const la=[],lo=[];
   try{const r=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=pressure_msl&forecast_hours=49&timezone=GMT`)).json();const a=Array.isArray(r)?r:[r];
   const k=a[0].hourly.time.findIndex(x=>Date.parse(x+':00Z')>=Date.now()-36e5);MAP={k:Math.max(0,k),t:a[0].hourly.time.map(x=>Date.parse(x+':00Z')),v:a.map(x=>x.hourly.pressure_msl)}}catch(e){MAP={err:1}}if(tab=='m')render()}
 const col=t=>{const s=[[0,[127,214,236]],[.5,[127,220,151]],[1,[243,185,77]]];let i=t<.5?0:1,u=(t-s[i][0])/.5;return'rgb('+s[i][1].map((c,k)=>Math.round(c+(s[i+1][1][k]-c)*u)).join(',')+')'};
-V.m=()=>{if(!MAP){loadMap();return'<p class="lbl">Loading map…</p>'}if(MAP.err)return'<p class="lbl">Could not load the map.</p>';
+V.m=()=>{if(!isPro())return`<div class="row"><button class="ic" onclick="go('p')">‹</button><b>Pressure map</b><span style="width:40px"></span></div>${upsell('Pressure map is part of Pro')}<p class="lbl">See highs and lows around you for the next 48 hours.</p>`;if(!MAP){loadMap();return'<p class="lbl">Loading map…</p>'}if(MAP.err)return'<p class="lbl">Could not load the map.</p>';
   const h=Math.min(MAP.k+mapH,MAP.v[0].length-1),vals=MAP.v.map(x=>x[h]),mn=Math.min(...vals),mx=Math.max(...vals),hi=vals.indexOf(mx),lo=vals.indexOf(mn),c=48;
   const cells=vals.map((v,n)=>`<rect x="${n%7*c}" y="${Math.floor(n/7)*c}" width="${c}" height="${c}" fill="${col((v-mn)/(mx-mn||1))}" opacity=".7"/>`).join('');
   const lab=vals.map((v,n)=>n%2||n==hi||n==lo||n==24?'':`<text x="${n%7*c+c/2}" y="${Math.floor(n/7)*c+c/2+4}" text-anchor="middle" font-size="10" fill="#06232c">${f(v)}</text>`).join('');
@@ -228,7 +244,8 @@ theme();render();
 if(sess.on)track();
 if(S.places.length)load();S.gps?locate():S.places.length||noLoc('Search for a city to get started.');sensor();
 setInterval(()=>S.places.length&&load(),9e5);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;S.places.length&&load();S.gps&&locate()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;S.places.length&&load();S.gps&&locate();proSync()});
+proSync();
 if(!NAT&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>{bgCfg();bgReg()}).catch(()=>{});
 
 function wipe(){if(!confirm('Erase all places, settings, journal notes and altitude sessions from this device? This cannot be undone.'))return;try{if(NAT&&PL.LocalNotifications)PL.LocalNotifications.getPending().then(r=>r.notifications.length&&PL.LocalNotifications.cancel({notifications:r.notifications}))}catch(e){}localStorage.removeItem('isobar');localStorage.removeItem('isob_s');Object.keys(localStorage).filter(k=>k.startsWith('isob')).forEach(k=>localStorage.removeItem(k));if(window.caches)caches.keys().then(ks=>ks.forEach(k=>caches.delete(k)));location.reload()}
