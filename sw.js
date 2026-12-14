@@ -1,4 +1,4 @@
-const C='isobar-v6',DATA='isobar-data',A=['./','index.html','config.js','account.html','delete-account.html','manifest.webmanifest','icon.svg','privacy.html','support.html','icons/icon-192.png','icons/icon-512.png'];
+const C='isobar-v7',DATA='isobar-data',A=['./','index.html','config.js','account.html','delete-account.html','manifest.webmanifest','icon.svg','privacy.html','support.html','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(A)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==DATA).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 // App files: network first, offline from cache. Pressure data: network first, last good copy when offline.

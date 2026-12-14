@@ -53,7 +53,7 @@ a{color:var(--ac)}
 input:disabled{opacity:.55}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<header><select id="pl" onchange="S.cur=+this.value;save();load()"></select><button class="ic" onclick="go('s')" aria-label="Settings">⚙</button></header>
+<header><select id="pl" onchange="S.cur=+this.value;save();load()"></select><button class="ic" id="loc" style="margin-left:auto;margin-right:8px" onclick="locate(1)" aria-label="Use my current location" title="Use my current location">➤</button><button class="ic" onclick="go('s')" aria-label="Settings">⚙</button></header>
 <main id="v"></main>
 <nav id="nav"></nav>
 <script src="config.js"></script>
@@ -96,10 +96,12 @@ async function load(){
 }
 // Location: the OS asks once; after that Isobar never prompts again. Settings has an on/off switch.
 async function permState(){try{if(NAT&&PL.Geolocation)return (await PL.Geolocation.checkPermissions()).location;if(navigator.permissions)return (await navigator.permissions.query({name:'geolocation'})).state}catch(e){}return 'unknown'}
-function noLoc(t){msg=t;if(!S.places.length){tab='s'}render()}
+let finding=false;function noLoc(t){finding=false;msg=t;render()}
+function welcome(){return`<div class="card" style="text-align:center;margin-top:24px"><div style="font-size:20px;font-weight:700;margin-bottom:6px">${finding?'Finding your location…':S.places.length?'Pressure is unavailable':'Where are you?'}</div><p class="lbl" style="margin:0 0 14px">${finding?'This takes a few seconds.':esc(msg||'Isobar shows the air pressure where you are.')}</p>${finding?'':`<button class="btn" style="width:100%;margin-bottom:10px" onclick="locate(1)">➤ Use my current location</button><button class="pill" style="width:100%" onclick="go('s')">Search for a city</button>`}</div>`}
 async function locate(force){
   if(!S.gps&&!force)return S.places.length?load():noLoc('Location is off. Turn it on in Settings or search for a city.');
   if(force&&!S.gps){S.gps=true;save()}
+  finding=true;if(!D)render();const lb=$('#loc');if(lb)lb.style.opacity=.5;
   const st=await permState();
   if(st==='denied')return noLoc(NAT?'Location is off for Isobar. Allow it in your phone\'s Settings → Isobar → Location.':'Location is blocked for this site. Allow it in your browser settings, or search for a city.');
   if(NAT&&PL.Geolocation){try{if(st!=='granted'){const r=await PL.Geolocation.requestPermissions({permissions:['location','coarseLocation']});if(r.location==='denied'&&r.coarseLocation!=='granted')return noLoc('Location is off for Isobar. Allow it in your phone\'s Settings → Isobar → Location.')}
@@ -113,9 +115,11 @@ async function locate(force){
 }
 function km(a,b){const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((a.lat+b.lat)*r/2),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371}
 function gotPos(p){{
+    finding=false;const lb=$('#loc');if(lb)lb.style.opacity='';
     const o={name:'My Location',lat:p.coords.latitude,lon:p.coords.longitude,gps:1},i=S.places.findIndex(x=>x.gps);if(i>=0&&km(S.places[i],o)<3&&D&&S.cur===i){msg='';return}msg='';
-    i<0?S.places.unshift(o):S.places[i]=o;S.cur=S.places.findIndex(x=>x.gps);save();load();
+    i<0?S.places.unshift(o):S.places[i]=o;S.cur=S.places.findIndex(x=>x.gps);save();load();placeName(o.lat,o.lon);
 }}
+async function placeName(la,lo){try{const r=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=en`),j=await r.json(),c=j.city||j.locality;if(!c)return;const i=S.places.findIndex(x=>x.gps);if(i<0)return;S.places[i].name='➤ '+c;save();render()}catch(e){}}
 function nextX(){const m=D.m;for(let i=D.n+1;i<m.length-3;i++){const w=m.slice(i-3,i+4),a=Math.max(...w),b=Math.min(...w);if(a-b<.8)continue;if(m[i]==a)return{hi:1,i};if(m[i]==b)return{hi:0,i}}}
 function events(){
   const m=D.m,o=[];let c=null;
@@ -238,11 +242,11 @@ function go(t){tab=t;render()}
 function render(){
   $('#pl').innerHTML=S.places.map((p,i)=>`<option value="${i}" ${i==S.cur?'selected':''}>${esc(p.name)}</option>`).join('')||'<option>Isobar</option>';
   $('#nav').innerHTML=[['p','◔','Pressure'],['f','∿','Forecast'],['l','◉','Alerts'],['a','▲','Altitude'],['j','✎','Journal']].map(([k,i,n])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')"><b>${i}</b>${n}</button>`).join('');
-  $('#v').innerHTML=tab=='s'?V.s():D?V[tab]():`<p class="lbl" style="margin-top:24px">${esc(msg)}</p>`;
+  $('#v').innerHTML=(D&&msg&&tab!='s'?`<p class="lbl" style="margin:8px 4px">${esc(msg)}</p>`:'')+(tab=='s'?V.s():D?V[tab]():welcome());
 }
 theme();render();
 if(sess.on)track();
-if(S.places.length)load();S.gps?locate():S.places.length||noLoc('Search for a city to get started.');sensor();
+if(S.places.length)load();S.gps?locate():S.places.length||noLoc('');sensor();
 setInterval(()=>S.places.length&&load(),9e5);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;S.places.length&&load();S.gps&&locate();proSync()});
 proSync();
