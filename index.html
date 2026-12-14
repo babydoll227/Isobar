@@ -144,7 +144,7 @@ V.s=()=>`<div class="card"><label>Pressure unit</label><select onchange="S.unit=
   <div class="row" style="margin-top:12px"><input id="q" placeholder="Search a city" onkeydown="if(event.key=='Enter')find()"><button class="btn" onclick="find()">Search</button></div>
   ${R.map((r,i)=>`<div class="row" style="margin-top:8px"><span>${esc(r.name)}, ${esc(r.admin1||r.country_code||'')}</span><button class="pill" onclick="addP(${i})">Add</button></div>`).join('')}
   <button class="btn g" style="margin-top:12px" onclick="locate()">Use my location</button></div>
-  <p class="lbl">${esc(msg=='Loading…'?'':msg)}</p><p class="lbl">Forecast and history data: Open-Meteo. Readings are general information, not for navigation or safety decisions.</p><p class="lbl"><a href="privacy.html" style="color:var(--ac)">Privacy policy</a></p>`;
+  <p class="lbl">${esc(msg=='Loading…'?'':msg)}</p><p class="lbl">Forecast and history data: Open-Meteo. Readings are general information, not for navigation or safety decisions.</p><p class="lbl"><a href="privacy.html" style="color:var(--ac)">Privacy policy</a> · <a href="support.html" style="color:var(--ac)">Help</a> · <a href="mailto:gwynnllc@proton.me" style="color:var(--ac)">Contact us</a></p><button class="btn g" style="margin-top:8px" onclick="wipe()">Erase all my data</button>`;
 
 async function find(){const q=$('#q').value.trim();if(!q)return;const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&name='+encodeURIComponent(q))).json();R=j.results||[];if(!R.length)msg='No match. Try a nearby city.';render()}
 function addP(i){const r=R[i];S.places.push({name:r.name+(r.admin1?', '+r.admin1:''),lat:r.latitude,lon:r.longitude});S.cur=S.places.length-1;R=[];save();tab='p';load()}
@@ -188,4 +188,6 @@ S.places.length?load():locate();sensor();
 setInterval(()=>S.places.length&&load(),9e5);
 document.addEventListener('visibilitychange',()=>!document.hidden&&S.places.length&&load());
 navigator.serviceWorker?.register('sw.js');
+
+function wipe(){if(!confirm('Erase all places, settings, journal notes and altitude sessions from this device? This cannot be undone.'))return;try{if(NAT&&PL.LocalNotifications)PL.LocalNotifications.getPending().then(r=>r.notifications.length&&PL.LocalNotifications.cancel({notifications:r.notifications}))}catch(e){}localStorage.removeItem('isobar');localStorage.removeItem('isob_s');Object.keys(localStorage).filter(k=>k.startsWith('isob')).forEach(k=>localStorage.removeItem(k));if(window.caches)caches.keys().then(ks=>ks.forEach(k=>caches.delete(k)));location.reload()}
 </script></body></html>

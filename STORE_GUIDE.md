@@ -16,6 +16,7 @@ Your app is live at https://isobar-rho.vercel.app (hosted free on Vercel, code a
 1. Go to vercel.com, sign up free, drag this whole folder in. It deploys in about a minute.
 2. Note your URL (for example isobar-gwynn.vercel.app). This is isobar-rho.vercel.app.
 3. Check https://isobar-rho.vercel.app/privacy.html loads. Every store asks for this link.
+4. Support URL (Apple and Google ask for it): https://isobar-rho.vercel.app/support.html. Contact email: gwynnllc@proton.me.
 4. `.well-known/assetlinks.json` is already in place for Android.
 
 ## 1. Microsoft Store (easiest, free)
