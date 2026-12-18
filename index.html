@@ -82,15 +82,34 @@ const U={inHg:[.02953,2],hPa:[1,1],mbar:[1,1],mmHg:[.750062,1],kPa:[.1,2]};
 const cv=h=>h*U[S.unit][0],f=h=>cv(h).toFixed(U[S.unit][1]),sg=h=>(h<0?'−':'+')+Math.abs(cv(h)).toFixed(U[S.unit][1]);
 const tm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),dy=t=>new Date(t).toLocaleDateString([],{weekday:'short'});
 const len=m=>S.alt=='ft'?Math.round(m*3.28084)+' ft':Math.round(m)+' m';
-const trend=()=>D.m[D.n]-D.m[D.n-3],kind=d=>d>.7?'rising':d<-.7?'falling':'steady';
+const trend=()=>D.n>=3?D.m[D.n]-D.m[D.n-3]:(D.m[D.n+3]??D.m[D.n])-D.m[D.n],kind=d=>d>.7?'rising':d<-.7?'falling':'steady';
 
+// Weather: MET Norway forecast through Isobar's proxy. MET has no history, so Isobar keeps its own:
+// every hour it has seen (and forecast hours that have since passed) is saved on this device, up to 92 days.
+const WX=(window.ISOBAR&&ISOBAR.WX)||'https://iuvbjvdaycyssvbuqxan.supabase.co/functions/v1/wx';
+const HK=p=>'isob_h_'+(+p.lat).toFixed(2)+','+(+p.lon).toFixed(2);
+function series(p,j){
+  let h;try{h=JSON.parse(localStorage[HK(p)]||'{}')}catch(e){h={}}
+  const now=Date.now(),H=h.h||{};
+  (h.f||[]).forEach(([t,v])=>{if(t<=now&&!(t in H))H[t]=v});
+  j.t.forEach((t,i)=>{if(t<=now)H[t]=j.m[i]});
+  const cut=now-92*864e5;for(const k in H)if(+k<cut)delete H[k];
+  try{localStorage[HK(p)]=JSON.stringify({h:H,f:j.t.map((t,i)=>[t,j.m[i]]).filter(x=>x[0]>now).slice(0,96)})}catch(e){}
+  let ks=Object.keys(H).map(Number).sort((a,b)=>a-b);
+  for(let i=ks.length-1;i>0;i--)if(ks[i]-ks[i-1]>24*36e5){ks=ks.slice(i);break}
+  const t=[],m=[];
+  for(let i=0;i<ks.length;i++){t.push(ks[i]);m.push(H[ks[i]]);if(i+1<ks.length)for(let x=ks[i]+36e5;x<ks[i+1];x+=36e5){t.push(x);m.push(+(H[ks[i]]+(H[ks[i+1]]-H[ks[i]])*(x-ks[i])/(ks[i+1]-ks[i])).toFixed(1))}}
+  j.t.forEach((x,i)=>{if(x>now&&(!t.length||x>t.at(-1))){t.push(x);m.push(j.m[i])}});
+  const k=Math.pow(1-2.25577e-5*(j.el||0),5.25588),n=Math.max(0,t.findLastIndex(x=>x<=now));
+  return{t,m,s:m.map(x=>x*k),el:j.el||0,n,since:t[0]};
+}
+const B=h=>Math.max(0,D.n-h);
 async function load(){
   const p=S.places[S.cur];if(!p)return;
   try{
-    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=pressure_msl,surface_pressure&past_days=92&forecast_days=10&timezone=GMT`);
-    const j=await r.json();
-    D={t:j.hourly.time.map(x=>Date.parse(x+':00Z')),m:j.hourly.pressure_msl,s:j.hourly.surface_pressure,el:j.elevation};
-    D.n=D.t.findLastIndex(x=>x<=Date.now());sched();widget();MAP=null;
+    const r=await fetch(`${WX}?lat=${p.lat.toFixed(2)}&lon=${p.lon.toFixed(2)}`);if(!r.ok)throw 0;
+    const j=await r.json();D=series(p,j);
+    sched();widget();MAP=null;
   }catch(e){msg='Could not load pressure data. Check your connection and pull to refresh.'}
   render();
 }
@@ -135,7 +154,7 @@ const pt=(a,r)=>[120+r*Math.cos(a*Math.PI/180),120+r*Math.sin(a*Math.PI/180)].ma
 const arc=(a,b,r)=>{const[x,y]=pt(a,r),[X,Y]=pt(b,r);return`M${x} ${y}A${r} ${r} 0 ${b-a>180?1:0} 1 ${X} ${Y}`};
 const ang=h=>135+270*Math.min(1,Math.max(0,(h-982)/68));
 function gauge(){
-  const c=D.m[D.n],[x,y]=pt(ang(D.m[D.n-3]),100);
+  const c=D.m[D.n],[x,y]=pt(ang(D.m[B(3)]),100);
   return`<svg viewBox="0 0 240 240" style="width:78%;display:block;margin:auto"><path d="${arc(135,405,100)}" fill="none" stroke="var(--p2)" stroke-width="14" stroke-linecap="round"/><path d="${arc(135,Math.max(136,ang(c)),100)}" fill="none" stroke="var(--ac)" stroke-width="14" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="7" fill="var(--dn)" stroke="var(--p)" stroke-width="3"/><text x="120" y="128" text-anchor="middle" fill="currentColor" font-size="44" font-weight="600" font-family="ui-rounded,-apple-system,system-ui">${f(c)}</text><text x="120" y="152" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">${S.unit}</text></svg>`;
 }
 function chart(v,k,l1,l2,h=140){
@@ -150,20 +169,20 @@ V.p=()=>{
   return`<div class="card hero ${d<-.5?'fall':Math.abs(d)<.5?'steady':''}"><div class="row"><div><div class="lbl ${cl}">${k[0].toUpperCase()+k.slice(1)}</div><div style="font-size:24px;font-weight:700">${sg(d)} <span class="lbl">3 hr</span></div></div>${x?`<div style="text-align:right"><div class="lbl">Next ${x.hi?'high':'low'}</div><b style="font-size:20px">${tm(D.t[x.i])}</b></div>`:''}</div>${gauge()}<div class="row lbl" style="border-top:.5px solid rgba(255,255,255,.3);padding-top:10px"><span>${live?'Phone barometer':'At your location'}</span><b style="color:var(--tx)">${f(live?live.p:D.s[D.n])} ${S.unit}</b></div></div>
   <div class="card"><div class="row"><span class="lbl">${e?(e.d>0?'Rise':'Drop')+' ahead':'No big swings ahead'}</span>${e?`<span class="lbl">${dy(D.t[e.s])} ${tm(D.t[e.s])}–${tm(D.t[e.e])}</span>`:''}</div>${e?`<div class="big ${e.d>0?'up':'dn'}">${sg(e.d)} <span class="lbl">${S.unit}</span></div>`:''}</div>
   <div class="card"><div class="lbl" style="margin-bottom:8px">Next 12 hours</div><div class="row">${nx}</div></div>
-  <div class="card"><div class="lbl" style="margin-bottom:8px">Past 12 and next 12 hours</div>${chart(D.m.slice(D.n-12,D.n+13),12,'12 hr ago','+12 hr')}</div>
+  <div class="card"><div class="lbl" style="margin-bottom:8px">Past 12 and next 12 hours</div>${chart(D.m.slice(B(12),D.n+13),D.n-B(12),D.n>=12?'12 hr ago':'Now','+12 hr')}</div>
   <button class="card row" style="width:100%;border:0;color:inherit;text-align:left" onclick="go('m')"><span><b>Pressure map</b><div class="lbl">Highs and lows around you, next 48 hours</div></span><span class="lbl">${isPro()?'':PRO} ›</span></button>`;
 };
 V.f=()=>{
   const P=isPro();if(!P&&rng=='7D')rng='3D';if(P&&rng=='3D')rng='7D';
   const RS=P?['24H','7D','10D','30D','90D']:['24H','3D','10D','30D','90D'],tb=`<div class="tabs">${RS.map(r=>`<button class="${r==rng?'on':''}" onclick="rng='${r}';render()">${r}${!P&&(r=='10D'||r=='90D')?'<sup style="font-size:8px;font-weight:700;color:var(--ac)"> PRO</sup>':''}</button>`).join('')}</div>`;
   if(!P&&(rng=='10D'||rng=='90D'))return`<div class="lbl">${rng=='10D'?'Next 10 days':'Past 90 days'}</div><div class="big">${PRO}</div>${tb}${upsell(rng=='10D'?'See the full 10-day forecast':'See 90 days of history')}<p class="lbl">Free includes the next 3 days and the past 30 days.</p>`;
-  const end={'24H':D.n+12,'3D':D.n+72,'7D':D.n+168,'10D':D.m.length-1,'30D':D.n,'90D':D.n}[rng],a={'24H':D.n-12,'3D':D.n-24,'7D':D.n-24,'10D':D.n,'30D':Math.max(0,D.n-720),'90D':Math.max(0,D.n-2160)}[rng],hist=rng=='30D'||rng=='90D',v=D.m.slice(a,end+1),fu=D.m.slice(D.n,end+1),net=D.m[end]-D.m[D.n];
+  const end={'24H':D.n+12,'3D':D.n+72,'7D':D.n+168,'10D':D.m.length-1,'30D':D.n,'90D':D.n}[rng],a={'24H':B(12),'3D':B(24),'7D':B(24),'10D':D.n,'30D':Math.max(0,D.n-720),'90D':Math.max(0,D.n-2160)}[rng],hist=rng=='30D'||rng=='90D',v=D.m.slice(a,end+1),fu=D.m.slice(D.n,end+1),net=D.m[end]-D.m[D.n];
   const dd=days().slice(0,!P||rng=='3D'?3:rng=='10D'?10:7),lab=t=>rng=='24H'?tm(t):hist?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):dy(t),hv=D.m.slice(a,D.n+1);
   const bars=dd.map((x,i)=>{const h=Math.min(46,Math.abs(x.d)*9+4);return`<div class="bc"><div class="bt">${x.d>0?`<i class="u" style="height:${h}px"></i>`:''}</div><div class="bb">${x.d<0?`<i class="d" style="height:${h}px"></i>`:''}</div><b>${i?dy(x.t):'Today'}</b><div class="lbl" style="font-size:11px">${sg(x.d)}</div></div>`}).join('');
   if(hist)return`<div class="lbl">Past ${rng=='30D'?'30':'90'} days</div><div class="row"><div class="big">${f(Math.min(...hv))}–${f(Math.max(...hv))} <span class="lbl">${S.unit}</span></div></div>
   ${tb}
   <div class="card">${chart(v,v.length-1,lab(D.t[a]),'Now',170)}</div>
-  <div class="g2"><div class="card"><div class="lbl">Lowest</div><b style="font-size:22px">${f(Math.min(...hv))}</b></div><div class="card"><div class="lbl">Highest</div><b style="font-size:22px">${f(Math.max(...hv))}</b></div></div>`;
+  <div class="g2"><div class="card"><div class="lbl">Lowest</div><b style="font-size:22px">${f(Math.min(...hv))}</b></div><div class="card"><div class="lbl">Highest</div><b style="font-size:22px">${f(Math.max(...hv))}</b></div></div>${D.n<(rng=='30D'?700:2100)?`<p class="lbl">Isobar has been recording pressure here since ${new Date(D.since).toLocaleDateString([],{month:'short',day:'numeric'})}. History fills in each time you open the app.</p>`:''}`;
   return`<div class="lbl">Next ${rng=='24H'?'12 hours':rng=='3D'?'3 days':rng=='7D'?'7 days':'10 days'}</div><div class="row"><div class="big">${sg(net)} <span class="lbl">${S.unit}</span></div><span class="${net<0?'dn':'up'}">${net<0?'Falling':'Rising'}</span></div>
   ${tb}
   <div class="card">${chart(v,D.n-a,lab(D.t[a]),lab(D.t[end]),170)}</div>
@@ -206,9 +225,9 @@ V.s=()=>`<a class="card row" href="account.html" style="color:inherit;text-decor
   <div class="row" style="margin-top:12px"><input id="q" placeholder="Search a city" onkeydown="if(event.key=='Enter')find()"><button class="btn" onclick="find()">Search</button></div>
   ${R.map((r,i)=>`<div class="row" style="margin-top:8px"><span>${esc(r.name)}, ${esc(r.admin1||r.country_code||'')}</span><button class="pill" onclick="addP(${i})">Add</button></div>`).join('')}
   <div class="row" style="margin-top:12px"><span>Use my location automatically</span><label class="sw"><input type="checkbox" ${S.gps?'checked':''} onchange="S.gps=this.checked;save();S.gps?locate(1):(S.places=S.places.filter(x=>!x.gps),S.cur=0,save(),S.places.length?load():render())"><span></span></label></div></div>
-  <p class="lbl">${esc(msg=='Loading…'?'':msg)}</p><p class="lbl">Forecast and history data: Open-Meteo. Readings are general information, not for navigation or safety decisions.</p><p class="lbl"><a href="privacy.html" style="color:var(--ac)">Privacy policy</a> · <a href="support.html" style="color:var(--ac)">Help</a> · <a href="mailto:gwynnllc@proton.me" style="color:var(--ac)">Contact us</a></p><button class="btn g" style="margin-top:8px;color:#FF3B30" onclick="wipe()">Erase all my data</button>`;
+  <p class="lbl">${esc(msg=='Loading…'?'':msg)}</p><p class="lbl">Forecast data: <a href="https://api.met.no/" style="color:var(--ac)">MET Norway</a> (CC BY 4.0), resampled hourly; history recorded by Isobar. City search: <a href="https://photon.komoot.io/" style="color:var(--ac)">Photon</a>, © OpenStreetMap contributors. Readings are general information, not for navigation or safety decisions.</p><p class="lbl"><a href="privacy.html" style="color:var(--ac)">Privacy policy</a> · <a href="support.html" style="color:var(--ac)">Help</a> · <a href="mailto:gwynnllc@proton.me" style="color:var(--ac)">Contact us</a></p><button class="btn g" style="margin-top:8px;color:#FF3B30" onclick="wipe()">Erase all my data</button>`;
 
-async function find(){const q=$('#q').value.trim();if(!q)return;const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&name='+encodeURIComponent(q))).json();R=j.results||[];if(!R.length)msg='No match. Try a nearby city.';render()}
+async function find(){const q=$('#q').value.trim();if(!q)return;try{const j=await(await fetch('https://photon.komoot.io/api/?limit=10&lang=en&q='+encodeURIComponent(q))).json();R=(j.features||[]).filter(x=>['city','town','village','hamlet','borough','suburb','locality','district'].includes(x.properties.osm_value)).slice(0,5).map(x=>({name:x.properties.name,admin1:x.properties.state||x.properties.county||'',country_code:(x.properties.countrycode||'').toUpperCase(),latitude:x.geometry.coordinates[1],longitude:x.geometry.coordinates[0]}))}catch(e){R=[]}msg=R.length?'':'No match. Try a nearby city.';render()}
 function addP(i){const r=R[i];S.places.push({name:r.name+(r.admin1?', '+r.admin1:''),lat:r.latitude,lon:r.longitude});S.cur=S.places.length-1;R=[];save();tab='p';load()}
 function addJ(){S.j.unshift({t:Date.now(),p:D.m[D.n],k:kind(trend()),f:+$('#jf').value,g:$('#jg').value,n:$('#jn').value});save();render()}
 function csv(){if(!isPro())return location.href='account.html';const c='time,pressure_hPa,trend,feeling(0-2),tag,note\n'+S.j.map(j=>[new Date(j.t).toISOString(),j.p.toFixed(1),j.k,j.f,'"'+j.g.replace(/"/g,'""')+'"','"'+j.n.replace(/"/g,'""')+'"'].join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='pressure-journal.csv';a.click()}
@@ -225,9 +244,8 @@ async function sched(){if(NAT&&PL.LocalNotifications){if(!S.notif||!D)return;con
 async function notify(e){if(NAT&&PL.LocalNotifications)return PL.LocalNotifications.schedule({notifications:[{id:99,title:e.d<0?'Pressure drop ahead':'Pressure rise ahead',body:`${sg(e.d)} ${S.unit} · ${S.places[S.cur]?.name||''}`,schedule:{at:new Date(Date.now()+1500)}}]});const t=e.d<0?'Pressure drop ahead':'Pressure rise ahead',o={body:`${sg(e.d)} ${S.unit} · ${tm(D.t[e.s])}–${tm(D.t[e.e])} · ${S.places[S.cur].name}`,icon:'icon.svg'},r=await navigator.serviceWorker?.getRegistration();r?r.showNotification(t,o):new Notification(t,o)}
 function widget(){if(!BARO||!D)return;const d=trend();BARO.saveWidget({pressure:f(D.m[D.n]),unit:S.unit,change:sg(d),trend:kind(d),place:S.places[S.cur]?.name||'',updated:Date.now()}).catch(()=>{})}
 async function sensor(){if(!BARO)return;try{const a=await BARO.isAvailable();if(!a.available)return;const r=await BARO.getPressure();live={p:r.pressure};render()}catch(e){}}
-async function loadMap(){const p=S.places[S.cur];if(!p)return;const la=[],lo=[];for(let i=0;i<7;i++)for(let j=0;j<7;j++){la.push((p.lat+4-i*4/3).toFixed(2));lo.push((p.lon-5+j*5/3).toFixed(2))}
-  try{const r=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=pressure_msl&forecast_hours=49&timezone=GMT`)).json();const a=Array.isArray(r)?r:[r];
-  const k=a[0].hourly.time.findIndex(x=>Date.parse(x+':00Z')>=Date.now()-36e5);MAP={k:Math.max(0,k),t:a[0].hourly.time.map(x=>Date.parse(x+':00Z')),v:a.map(x=>x.hourly.pressure_msl)}}catch(e){MAP={err:1}}if(tab=='m')render()}
+async function loadMap(){const p=S.places[S.cur];if(!p)return;
+  try{const r=await(await fetch(`${WX}?map=1&lat=${p.lat.toFixed(2)}&lon=${p.lon.toFixed(2)}`)).json();if(!r.t||!r.t.length)throw 0;MAP={k:0,t:r.t,v:r.v}}catch(e){MAP={err:1}}if(tab=='m')render()}
 const col=t=>{const s=[[0,[127,214,236]],[.5,[127,220,151]],[1,[243,185,77]]];let i=t<.5?0:1,u=(t-s[i][0])/.5;return'rgb('+s[i][1].map((c,k)=>Math.round(c+(s[i+1][1][k]-c)*u)).join(',')+')'};
 V.m=()=>{if(!isPro())return`<div class="row"><button class="ic" onclick="go('p')">‹</button><b>Pressure map</b><span style="width:40px"></span></div>${upsell('Pressure map is part of Pro')}<p class="lbl">See highs and lows around you for the next 48 hours.</p>`;if(!MAP){loadMap();return'<p class="lbl">Loading map…</p>'}if(MAP.err)return'<p class="lbl">Could not load the map.</p>';
   const h=Math.min(MAP.k+mapH,MAP.v[0].length-1),vals=MAP.v.map(x=>x[h]),mn=Math.min(...vals),mx=Math.max(...vals),hi=vals.indexOf(mx),lo=vals.indexOf(mn),c=48;
