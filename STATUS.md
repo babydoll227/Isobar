@@ -11,7 +11,7 @@
 - Stripe (public name Gwynn LLC): Isobar Pro $2.99/month and $19.99/year. Payment Links and portal in `config.js`. Webhook -> supabase functions/v1/stripe-webhook.
 
 ## To do next
-- Rebuild Android .aab with the latest web code; back up the upload keystore privately (never commit it).
+- Android 1.3.0 (versionCode 4, SDK 35) built 2026-12-17; back up the upload keystore privately (never commit it).
 - Real test purchase + refund to confirm Pro unlocks.
 - Re-shoot store screenshots; iOS build needs a Mac with Xcode.
 - Weather: MET Norway via Supabase function `wx` (CC BY 4.0, commercial OK). History recorded on device. City search: Photon (on device).
