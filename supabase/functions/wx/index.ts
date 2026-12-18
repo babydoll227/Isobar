@@ -1,5 +1,5 @@
 // Isobar weather proxy. Forecast: MET Norway Locationforecast 2.0 (CC BY 4.0, commercial use allowed with credit).
-// City search runs on the device (Photon by komoot), since geocoders block cloud servers.
+// City search runs on the device from a bundled GeoNames list (cities.json).
 // Requests are cached in memory and by browsers, identify Isobar to the providers, and keep users' IPs away from them.
 const UA = "Isobar/1.2 (+https://isobar-9bu.pages.dev; gwynnllc@proton.me)";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "*" };
