@@ -43,6 +43,7 @@ body{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SITE=(location.protocol==='capacitor:'||/^https?:\/\/localhost/.test(location.origin))?'https://isobar-9bu.pages.dev':location.origin;
 (function(){try{const t=JSON.parse(localStorage.isobar||'{}').theme;if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}})();
 const C=window.ISOBAR||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const Q=new URLSearchParams(location.search),NEXT=Q.get('next'),CO=Q.get('checkout')==='success',H=new URLSearchParams(location.hash.slice(1));
@@ -97,9 +98,9 @@ function render(){
 async function run(fn){if(busy)return;busy=true;note=null;render();try{await fn()}catch(e){note=['err',e.message||'Something went wrong. Try again.']}busy=false;render()}
 const val=id=>($('#'+id)?.value||'').trim();
 function signIn(){em=val('em');const pw=$('#pw').value;return run(async()=>{const{data,error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw error;user=data.user;if(NEXT==='delete')return location.replace('delete-account.html');await loadProf()})}
-function signUp(){em=val('em');const pw=$('#pw').value;return run(async()=>{const{data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+'/account.html'}});if(error)throw error;
+function signUp(){em=val('em');const pw=$('#pw').value;return run(async()=>{const{data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:SITE+'/account.html'}});if(error)throw error;
   if(data.session){user=data.user;await loadProf()}else{mode='in';note=['ok','Check your email for a link to confirm your account, then sign in.']}})}
-function forgot(){em=val('em');return run(async()=>{const{error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+'/account.html'});if(error)throw error;note=['ok','If an account uses that email, a reset link is on its way.'];mode='in'})}
+function forgot(){em=val('em');return run(async()=>{const{error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:SITE+'/account.html'});if(error)throw error;note=['ok','If an account uses that email, a reset link is on its way.'];mode='in'})}
 function setPw(){const a=$('#pw').value,b=$('#pw2').value;if(a!==b){note=['err','The passwords don\'t match.'];return render()}
   return run(async()=>{const{data,error}=await sb.auth.updateUser({password:a});if(error)throw error;user=data.user;mode='in';await loadProf();note=['ok','Your password is updated.']})}
 function signOut(){return run(async()=>{await sb.auth.signOut();user=null;prof=null;localStorage.removeItem('isob_pro');mode='in'})}
