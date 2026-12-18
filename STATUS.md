@@ -1,7 +1,7 @@
 # Isobar status (2026-12-14)
 
 ## Live
-- Web app (main, paid Pro): https://isobar-9bu.pages.dev (Cloudflare Pages, Direct Upload) and https://isobar-rho.vercel.app (Vercel, auto from GitHub main)
+- Web app (main, paid Pro): https://isobar-9bu.pages.dev (Cloudflare Pages, auto-deploys from GitHub main since 2026-12-17) and https://isobar-rho.vercel.app (Vercel, auto from GitHub main)
 - iPhone/Android page (folder `mobile-site/`): https://isobar-mobile.pages.dev and https://isobar-mobile.vercel.app
 - Microsoft Store: submitted 2026-12-14, Store ID 9P2MJDL29Z7L (in certification)
 
@@ -11,8 +11,7 @@
 - Stripe (public name Gwynn LLC): Isobar Pro $2.99/month and $19.99/year. Payment Links and portal in `config.js`. Webhook -> supabase functions/v1/stripe-webhook.
 
 ## To do next
-- Connect Cloudflare Pages to GitHub so it auto-deploys (currently manual upload).
 - Rebuild Android .aab with the latest web code; back up the upload keystore privately (never commit it).
 - Real test purchase + refund to confirm Pro unlocks.
 - Re-shoot store screenshots; iOS build needs a Mac with Xcode.
-- Open-Meteo commercial plan for a paid app.
+- Weather: MET Norway via Supabase function `wx` (CC BY 4.0, commercial OK). History recorded on device. City search: Photon (on device).
